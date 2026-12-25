@@ -48,39 +48,137 @@ function effectSamples(notes) {
   return samples;
 }
 
-// Seamless 8-second loop. Every component frequency is a multiple of 0.125 Hz so it
-// completes a whole number of cycles over the loop, and the swell envelope is periodic,
-// so the last sample flows into the first without a click (no fades needed).
-function ambientLoopSamples() {
-  const durationSeconds = 8;
-  const total = sampleRate * durationSeconds;
-  const voices = [
-    { frequency: 110.0, amplitude: 0.10 }, // A2 drone
-    { frequency: 110.5, amplitude: 0.05 }, // slow-beating partner
-    { frequency: 164.875, amplitude: 0.07 }, // E3 fifth
-    { frequency: 220.0, amplitude: 0.05 }, // A3 octave
-    { frequency: 130.75, amplitude: 0.04 }, // C3 minor third
-    { frequency: 329.5, amplitude: 0.025 }, // E4 shimmer
+// Seamless ~15-second happy 8-bit chiptune loop in C major at 126 BPM.
+// Notes are quantized to whole sixteenth notes so the loop length is an exact number
+// of samples and loops without drift; the last bar resolves back into bar 1.
+function chiptuneLoopSamples() {
+  const bpm = 126; // 22050 * 60 / 126 = 10500 samples per beat exactly
+  const samplesPerBeat = (sampleRate * 60) / bpm;
+  const samplesPerEighth = samplesPerBeat / 2;
+  const samplesPerSixteenth = samplesPerBeat / 4;
+  const bars = 8;
+  const samplesPerBar = samplesPerBeat * 4;
+  const total = samplesPerBar * bars;
+  const mix = new Float64Array(total);
+
+  const pitch = {
+    B4: 71,
+    C5: 72, D5: 74, E5: 76, F5: 77, G5: 79, A5: 81, B5: 83, C6: 84,
+  };
+  const frequencyOf = (midi) => 440 * Math.pow(2, (midi - 69) / 12);
+
+  const melody = [
+    [["E5", 1], ["G5", 1], ["C6", 1], ["G5", 1], ["E5", 1], ["D5", 1], ["C5", 1], ["D5", 1]],
+    [["D5", 1], ["G5", 1], ["B5", 1], ["A5", 1], ["G5", 1], ["D5", 1], ["B4", 1], ["D5", 1]],
+    [["C5", 1], ["E5", 1], ["A5", 1], ["E5", 1], ["C5", 1], ["E5", 1], ["A5", 1], ["G5", 1]],
+    [["F5", 1], ["A5", 1], ["C6", 1], ["A5", 1], ["F5", 1], ["E5", 1], ["F5", 1], ["A5", 1]],
+    [["G5", 1], ["E5", 1], ["C5", 1], ["E5", 1], ["G5", 1], ["A5", 1], ["G5", 1], ["E5", 1]],
+    [["D5", 1], ["E5", 1], ["G5", 1], ["B5", 1], ["A5", 1], ["G5", 1], ["E5", 1], ["D5", 1]],
+    [["C5", 1], ["F5", 1], ["A5", 1], ["C6", 1], ["A5", 1], ["G5", 1], ["F5", 1], ["E5", 1]],
+    [["D5", 1], ["G5", 1], ["B5", 1], ["D5", 1], ["B5", 1], ["A5", 1], ["G5", 2]],
   ];
-  const raw = new Array(total);
+  const chords = ["C", "G", "Am", "F", "C", "G", "F", "G"];
+  const bassByChord = {
+    C: [48, 55, 48, 55],
+    G: [43, 50, 43, 50],
+    Am: [45, 52, 45, 52],
+    F: [41, 48, 41, 48],
+  };
+  const arpByChord = {
+    C: [60, 64, 67, 72],
+    G: [55, 59, 62, 67],
+    Am: [57, 60, 64, 69],
+    F: [53, 57, 60, 65],
+  };
+
+  const addTone = (start, duration, midi, amplitude, waveform, duty = 0.5, release = 0.025) => {
+    const end = Math.min(total, start + duration);
+    const frequency = frequencyOf(midi);
+    for (let index = start; index < end; index++) {
+      const elapsed = (index - start) / sampleRate;
+      const remaining = (end - index) / sampleRate;
+      const attackGain = Math.min(1, elapsed / 0.004);
+      const decayGain = 0.72 + 0.28 * Math.exp(-elapsed / 0.07);
+      const releaseGain = Math.min(1, remaining / release);
+      const phase = (elapsed * frequency) % 1;
+      let value;
+      if (waveform === "square") {
+        value = (phase < duty ? 1 : -1) - (2 * duty - 1); // zero-mean pulse
+      } else if (waveform === "triangle") {
+        value = 1 - 4 * Math.abs(phase - 0.5);
+      } else {
+        value = Math.sin(2 * Math.PI * phase);
+      }
+      mix[index] += value * amplitude * attackGain * decayGain * releaseGain;
+    }
+  };
+
+  let noiseSeed = 0x12345678;
+  const nextNoise = () => {
+    noiseSeed ^= noiseSeed << 13;
+    noiseSeed ^= noiseSeed >>> 17;
+    noiseSeed ^= noiseSeed << 5;
+    return ((noiseSeed >>> 0) / 0xffffffff) * 2 - 1;
+  };
+  const addNoise = (start, duration, amplitude, decay) => {
+    const end = Math.min(total, start + duration);
+    for (let index = start; index < end; index++) {
+      const elapsed = (index - start) / sampleRate;
+      mix[index] += nextNoise() * amplitude * Math.exp(-elapsed / decay);
+    }
+  };
+
+  for (let bar = 0; bar < bars; bar++) {
+    const barStart = bar * samplesPerBar;
+
+    let melodyCursor = barStart;
+    for (const [name, eighths] of melody[bar]) {
+      const duration = eighths * samplesPerEighth;
+      addTone(melodyCursor, duration, pitch[name], 0.30, "square", 0.25, 0.03);
+      melodyCursor += duration;
+    }
+
+    const chord = chords[bar];
+    const bass = bassByChord[chord];
+    for (let beat = 0; beat < 4; beat++) {
+      addTone(barStart + beat * samplesPerBeat, samplesPerBeat, bass[beat], 0.40, "triangle", 0.5, 0.03);
+    }
+
+    const arp = arpByChord[chord];
+    for (let step = 0; step < 16; step++) {
+      addTone(
+        barStart + step * samplesPerSixteenth,
+        samplesPerSixteenth,
+        arp[step % arp.length],
+        0.10,
+        "square",
+        0.5,
+        0.01,
+      );
+    }
+
+    for (let eighth = 0; eighth < 8; eighth++) {
+      addNoise(barStart + eighth * samplesPerEighth, Math.round(0.035 * sampleRate), 0.06, 0.012);
+    }
+    for (const eighth of [2, 6]) {
+      addNoise(barStart + eighth * samplesPerEighth, Math.round(0.12 * sampleRate), 0.12, 0.05);
+    }
+  }
+
   let peak = 0;
   for (let index = 0; index < total; index++) {
-    const time = index / sampleRate;
-    let value = 0;
-    for (const voice of voices) {
-      value += Math.sin(2 * Math.PI * voice.frequency * time) * voice.amplitude;
-    }
-    const swell = 0.8 + 0.2 * Math.sin((2 * Math.PI * time) / durationSeconds);
-    value *= swell;
-    raw[index] = value;
-    peak = Math.max(peak, Math.abs(value));
+    peak = Math.max(peak, Math.abs(mix[index]));
   }
-  const gain = (0.25 * 32767) / (peak || 1);
-  return raw.map((value) => Math.round(value * gain));
+  const gain = (0.30 * 32767) / (peak || 1);
+  const samples = new Array(total);
+  for (let index = 0; index < total; index++) {
+    samples[index] = Math.round(mix[index] * gain);
+  }
+  return samples;
 }
 
 mkdirSync(output, { recursive: true });
 for (const [name, notes] of Object.entries(effects)) {
   writeFileSync(resolve(output, `${name}.wav`), encodeWav(effectSamples(notes)));
 }
-writeFileSync(resolve(output, "music_ambient.wav"), encodeWav(ambientLoopSamples()));
+writeFileSync(resolve(output, "music_ambient.wav"), encodeWav(chiptuneLoopSamples()));

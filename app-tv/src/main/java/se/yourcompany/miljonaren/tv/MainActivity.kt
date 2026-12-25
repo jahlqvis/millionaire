@@ -96,7 +96,7 @@ private fun MillionaireTvRoot() {
     val historyState by historyViewModel.state.collectAsState()
     val settingsState by settingsViewModel.state.collectAsState()
     val soundEnabled by rememberUpdatedState(settingsState.soundEnabled)
-    val shouldPlayMusic = settingsState.soundEnabled &&
+    val shouldPlayMusic = settingsState.musicEnabled &&
         uiState.session != null &&
         uiState.result == null &&
         !uiState.isPaused
@@ -260,6 +260,10 @@ private fun MillionaireTvRoot() {
                     soundOnLabel = stringResource(id = R.string.settings_sound_on),
                     soundOffLabel = stringResource(id = R.string.settings_sound_off),
                     soundEnabled = settingsState.soundEnabled,
+                    musicLabel = stringResource(id = R.string.settings_music),
+                    musicOnLabel = stringResource(id = R.string.settings_sound_on),
+                    musicOffLabel = stringResource(id = R.string.settings_sound_off),
+                    musicEnabled = settingsState.musicEnabled,
                     historyLabel = stringResource(id = R.string.settings_history_limit),
                     historyLimit = settingsState.historyLimit,
                     clearLabel = stringResource(id = R.string.settings_clear_history),
@@ -268,6 +272,7 @@ private fun MillionaireTvRoot() {
                     error = if (settingsState.hasError) stringResource(id = R.string.settings_error) else null
                 ),
                 onSoundChanged = settingsViewModel::setSoundEnabled,
+                onMusicChanged = settingsViewModel::setMusicEnabled,
                 onHistoryLimitChanged = settingsViewModel::setHistoryLimit,
                 onClearHistory = { showClearHistoryConfirmation = true },
                 onBack = { navController.popBackStack() }

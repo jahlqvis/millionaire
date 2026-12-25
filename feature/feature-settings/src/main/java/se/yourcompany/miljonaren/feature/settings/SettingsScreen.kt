@@ -23,6 +23,10 @@ data class SettingsUiState(
     val soundOnLabel: String,
     val soundOffLabel: String,
     val soundEnabled: Boolean,
+    val musicLabel: String,
+    val musicOnLabel: String,
+    val musicOffLabel: String,
+    val musicEnabled: Boolean,
     val historyLabel: String,
     val historyLimit: Int,
     val clearLabel: String,
@@ -35,6 +39,7 @@ data class SettingsUiState(
 fun SettingsScreen(
     state: SettingsUiState,
     onSoundChanged: (Boolean) -> Unit,
+    onMusicChanged: (Boolean) -> Unit,
     onHistoryLimitChanged: (Int) -> Unit,
     onClearHistory: () -> Unit,
     onBack: () -> Unit
@@ -49,6 +54,11 @@ fun SettingsScreen(
             Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
                 TvSecondaryButton(state.soundOnLabel, { onSoundChanged(true) }, selected = state.soundEnabled, modifier = Modifier.weight(1f))
                 TvSecondaryButton(state.soundOffLabel, { onSoundChanged(false) }, selected = !state.soundEnabled, modifier = Modifier.weight(1f))
+            }
+            Text(state.musicLabel, color = TvTheme.TextPrimary, fontSize = 22.sp)
+            Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                TvSecondaryButton(state.musicOnLabel, { onMusicChanged(true) }, selected = state.musicEnabled, modifier = Modifier.weight(1f))
+                TvSecondaryButton(state.musicOffLabel, { onMusicChanged(false) }, selected = !state.musicEnabled, modifier = Modifier.weight(1f))
             }
             Text(state.historyLabel, color = TvTheme.TextPrimary, fontSize = 22.sp)
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {

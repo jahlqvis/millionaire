@@ -13,6 +13,7 @@ import se.yourcompany.miljonaren.domain.usecase.GameSettingsStore
 data class SettingsState(
     val historyLimit: Int,
     val soundEnabled: Boolean,
+    val musicEnabled: Boolean,
     val isBusy: Boolean = false,
     val hasError: Boolean = false
 )
@@ -21,12 +22,19 @@ class SettingsViewModel(
     private val store: GameSettingsStore,
     private val history: GameHistoryRepository
 ) : ViewModel() {
-    private val _state = MutableStateFlow(SettingsState(store.historyLimit, store.soundEnabled))
+    private val _state = MutableStateFlow(
+        SettingsState(store.historyLimit, store.soundEnabled, store.musicEnabled)
+    )
     val state = _state.asStateFlow()
 
     fun setSoundEnabled(enabled: Boolean) {
         store.soundEnabled = enabled
         _state.update { it.copy(soundEnabled = enabled) }
+    }
+
+    fun setMusicEnabled(enabled: Boolean) {
+        store.musicEnabled = enabled
+        _state.update { it.copy(musicEnabled = enabled) }
     }
 
     fun setHistoryLimit(limit: Int) {

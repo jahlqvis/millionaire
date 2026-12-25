@@ -16,4 +16,8 @@ class GamePreferences(context: Context) : GameSettingsStore {
     override var soundEnabled: Boolean
         get() = preferences.getBoolean("sound_enabled", true)
         set(value) { preferences.edit().putBoolean("sound_enabled", value).apply() }
+
+    override var musicEnabled: Boolean
+        get() = preferences.getBoolean("music_enabled", true)
+        set(value) { preferences.edit().putBoolean("music_enabled", value).apply() }
 }

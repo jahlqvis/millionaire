@@ -26,9 +26,12 @@ class SettingsViewModelTest {
         val viewModel = SettingsViewModel(store, history)
         assertEquals(100, viewModel.state.value.historyLimit)
         viewModel.setSoundEnabled(false)
+        viewModel.setMusicEnabled(false)
         viewModel.setHistoryLimit(25)
         advanceUntilIdle()
         assertFalse(store.soundEnabled)
+        assertFalse(store.musicEnabled)
+        assertFalse(viewModel.state.value.musicEnabled)
         assertEquals(25, store.historyLimit)
         assertEquals(25, history.prunedTo)
         assertFalse(viewModel.state.value.isBusy)
@@ -52,6 +55,7 @@ class SettingsViewModelTest {
     private class FakeStore : GameSettingsStore {
         override var historyLimit = 100
         override var soundEnabled = true
+        override var musicEnabled = true
     }
 
     private class FakeHistory : GameHistoryRepository {
