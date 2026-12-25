@@ -14,6 +14,7 @@ data class SettingsState(
     val historyLimit: Int,
     val soundEnabled: Boolean,
     val musicEnabled: Boolean,
+    val lastPlayerNames: List<String> = emptyList(),
     val isBusy: Boolean = false,
     val hasError: Boolean = false
 )
@@ -23,7 +24,12 @@ class SettingsViewModel(
     private val history: GameHistoryRepository
 ) : ViewModel() {
     private val _state = MutableStateFlow(
-        SettingsState(store.historyLimit, store.soundEnabled, store.musicEnabled)
+        SettingsState(
+            historyLimit = store.historyLimit,
+            soundEnabled = store.soundEnabled,
+            musicEnabled = store.musicEnabled,
+            lastPlayerNames = store.lastPlayerNames
+        )
     )
     val state = _state.asStateFlow()
 
@@ -35,6 +41,11 @@ class SettingsViewModel(
     fun setMusicEnabled(enabled: Boolean) {
         store.musicEnabled = enabled
         _state.update { it.copy(musicEnabled = enabled) }
+    }
+
+    fun setLastPlayerNames(names: List<String>) {
+        store.lastPlayerNames = names
+        _state.update { it.copy(lastPlayerNames = store.lastPlayerNames) }
     }
 
     fun setHistoryLimit(limit: Int) {

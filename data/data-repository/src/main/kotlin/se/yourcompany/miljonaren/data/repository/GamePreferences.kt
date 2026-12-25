@@ -20,4 +20,29 @@ class GamePreferences(context: Context) : GameSettingsStore {
     override var musicEnabled: Boolean
         get() = preferences.getBoolean("music_enabled", true)
         set(value) { preferences.edit().putBoolean("music_enabled", value).apply() }
+
+    override var lastPlayerNames: List<String>
+        get() {
+            val count = preferences.getInt("player_name_count", 0).coerceIn(0, MAX_PLAYER_NAMES)
+            return (0 until count).mapNotNull { index ->
+                preferences.getString("player_name_$index", null)?.takeIf { it.isNotBlank() }
+            }
+        }
+        set(value) {
+            val names = value.map { it.trim() }.filter { it.isNotEmpty() }.take(MAX_PLAYER_NAMES)
+            val editor = preferences.edit()
+            editor.putInt("player_name_count", names.size)
+            for (index in 0 until MAX_PLAYER_NAMES) {
+                if (index < names.size) {
+                    editor.putString("player_name_$index", names[index])
+                } else {
+                    editor.remove("player_name_$index")
+                }
+            }
+            editor.apply()
+        }
+
+    private companion object {
+        const val MAX_PLAYER_NAMES = 4
+    }
 }

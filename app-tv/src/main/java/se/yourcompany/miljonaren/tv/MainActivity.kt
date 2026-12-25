@@ -61,6 +61,12 @@ import se.yourcompany.miljonaren.tv.settings.SettingsViewModelFactory
 
 private const val TIMER_URGENT_THRESHOLD_MS = 10_000L
 
+private fun padPlayerNames(remembered: List<String>, defaults: List<String>): List<String> =
+    defaults.indices.map { index -> remembered.getOrNull(index) ?: defaults[index] }
+
+private fun rememberedPlayerCount(remembered: List<String>): Int =
+    if (remembered.isNotEmpty()) remembered.size.coerceIn(1, 4) else 2
+
 class MainActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
@@ -107,21 +113,26 @@ private fun MillionaireTvRoot() {
         stringResource(id = R.string.default_player_name, 4)
     )
     val minPlayersValidationError = stringResource(id = R.string.player_setup_validation_min_one)
-    var playerCount by remember { mutableIntStateOf(2) }
+    var playerCount by remember {
+        mutableIntStateOf(rememberedPlayerCount(settingsState.lastPlayerNames))
+    }
     var selectedThemeId by remember(gameViewModel) { mutableStateOf(gameViewModel.defaultQuestionThemeId) }
     var roundCount by remember { mutableIntStateOf(5) }
     var timerEnabled by remember { mutableStateOf(false) }
     var showDiscardConfirmation by remember { mutableStateOf(false) }
     var showClearHistoryConfirmation by remember { mutableStateOf(false) }
-    var playerNames by remember { mutableStateOf(defaultPlayerNames) }
+    var playerNames by remember {
+        mutableStateOf(padPlayerNames(settingsState.lastPlayerNames, defaultPlayerNames))
+    }
     var playerSetupError by remember { mutableStateOf<String?>(null) }
 
     fun resetPlayerSetupForm() {
-        playerCount = 2
+        val rememberedNames = settingsState.lastPlayerNames
+        playerCount = rememberedPlayerCount(rememberedNames)
         selectedThemeId = gameViewModel.defaultQuestionThemeId
         roundCount = 5
         timerEnabled = false
-        playerNames = defaultPlayerNames
+        playerNames = padPlayerNames(rememberedNames, defaultPlayerNames)
         playerSetupError = null
     }
 
@@ -361,6 +372,7 @@ private fun MillionaireTvRoot() {
                     }
 
                     playerSetupError = null
+                    settingsViewModel.setLastPlayerNames(selectedNames)
                     gameViewModel.startGame(selectedNames, roundCount, timerEnabled, selectedThemeId)
                     if (gameViewModel.uiState.value.result != null) {
                         navController.navigate(AppRoutes.RESULTS) {

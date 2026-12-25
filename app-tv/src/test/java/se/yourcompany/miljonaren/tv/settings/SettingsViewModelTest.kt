@@ -38,6 +38,15 @@ class SettingsViewModelTest {
     }
 
     @Test
+    fun setLastPlayerNames_persistsNames() = runTest {
+        val store = FakeStore()
+        val viewModel = SettingsViewModel(store, FakeHistory())
+        viewModel.setLastPlayerNames(listOf("Anna", "Bengt"))
+        assertEquals(listOf("Anna", "Bengt"), store.lastPlayerNames)
+        assertEquals(listOf("Anna", "Bengt"), viewModel.state.value.lastPlayerNames)
+    }
+
+    @Test
     fun clearHistory_reportsErrors() = runTest {
         val history = FakeHistory().apply { failClear = true }
         val viewModel = SettingsViewModel(FakeStore(), history)
@@ -56,6 +65,7 @@ class SettingsViewModelTest {
         override var historyLimit = 100
         override var soundEnabled = true
         override var musicEnabled = true
+        override var lastPlayerNames: List<String> = emptyList()
     }
 
     private class FakeHistory : GameHistoryRepository {
