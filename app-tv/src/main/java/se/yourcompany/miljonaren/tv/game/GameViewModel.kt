@@ -40,7 +40,8 @@ class GameViewModel(
     private val saveCompletedGameUseCase: SaveCompletedGameUseCase =
         SaveCompletedGameUseCase(NoOpGameHistoryRepository()),
     private val answerRevealDelayMs: Long = 5000L,
-    private val questionTimeLimitMs: Long = 30_000L
+    private val questionTimeLimitMs: Long = 30_000L,
+    private val timerTickWindowMs: Long = 10_000L
 ) : ViewModel() {
 
     private val _uiState = MutableStateFlow(GameUiState())
@@ -156,6 +157,7 @@ class GameViewModel(
             it.copy(
                 session = evaluated.updatedSession,
                 currentQuestion = activeQuestion,
+                selectedOptionId = selectedOptionId,
                 answerFeedback = when {
                     selectedOptionId == null -> AnswerFeedback.TIMEOUT
                     evaluated.isCorrect -> AnswerFeedback.CORRECT
@@ -192,11 +194,17 @@ class GameViewModel(
         timerJob?.cancel()
         timerJob = viewModelScope.launch {
             var left = remaining
+            var lastTickSecond: Int? = null
             while (left > 0L) {
                 val step = minOf(left, 100L)
                 delay(step)
                 left -= step
                 _uiState.update { it.copy(remainingTimerMs = left) }
+                val secondsLeft = ((left + 999L) / 1000L).toInt()
+                if (left <= timerTickWindowMs && secondsLeft != lastTickSecond) {
+                    lastTickSecond = secondsLeft
+                    _audioEvents.tryEmit(SoundEffect.TIMER_TICK)
+                }
             }
             submitAnswerOrTimeout(null)
         }

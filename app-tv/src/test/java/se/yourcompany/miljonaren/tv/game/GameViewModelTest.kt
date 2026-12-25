@@ -137,6 +137,46 @@ class GameViewModelTest {
     }
 
     @Test
+    fun submitAnswer_recordsSelectedOptionForFeedbackHighlighting() = runTest {
+        val viewModel = createViewModel(questionCount = 6, answerRevealDelayMs = 1_000L)
+        viewModel.startGame(listOf("Anna"))
+
+        viewModel.submitAnswer("B")
+
+        assertEquals("B", viewModel.uiState.value.selectedOptionId)
+        assertEquals(AnswerFeedback.WRONG, viewModel.uiState.value.answerFeedback)
+
+        advanceTimeBy(1_000L)
+        advanceUntilIdle()
+        assertNull(viewModel.uiState.value.selectedOptionId)
+    }
+
+    @Test
+    fun timer_emitsTicksDuringFinalTenSeconds() = runTest {
+        val viewModel = createViewModel(questionCount = 6, answerRevealDelayMs = 1_000L)
+        val sounds = mutableListOf<SoundEffect>()
+        backgroundScope.launch(start = CoroutineStart.UNDISPATCHED) {
+            viewModel.audioEvents.collect { sounds.add(it) }
+        }
+        viewModel.startGame(listOf("Anna"), timerEnabled = true)
+        runCurrent()
+
+        advanceTimeBy(19_000L)
+        runCurrent()
+        assertEquals(0, sounds.count { it == SoundEffect.TIMER_TICK })
+
+        advanceTimeBy(1_000L)
+        runCurrent()
+        assertEquals(1, sounds.count { it == SoundEffect.TIMER_TICK })
+
+        advanceTimeBy(4_000L)
+        runCurrent()
+        assertEquals(5, sounds.count { it == SoundEffect.TIMER_TICK })
+
+        viewModel.restartGame()
+    }
+
+    @Test
     fun pauseDuringReveal_preservesRemainingRevealTime() = runTest {
         val viewModel = createViewModel(questionCount = 6, answerRevealDelayMs = 5_000L)
         viewModel.startGame(listOf("Anna"))

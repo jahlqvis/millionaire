@@ -54,12 +54,12 @@ class AppSmokeTest {
         composeRule.onNodeWithText("1").performClick()
         composeRule.onNodeWithText("30 sekunder").performScrollTo().performClick()
         composeRule.onNodeWithText("Starta spel").performScrollTo().performClick()
-        composeRule.onNodeWithText("50/50").performScrollTo().performClick()
-        composeRule.onNodeWithText("Fråga publiken").performScrollTo().performClick()
+        composeRule.onNodeWithText("50/50").performClick()
+        composeRule.onNodeWithText("Fråga publiken").performClick()
         composeRule.onNodeWithText("Fortsätt").assertExists()
         org.junit.Assert.assertEquals(4, composeRule.onAllNodesWithText("%", substring = true).fetchSemanticsNodes().size)
         composeRule.onNodeWithText("Fortsätt").performClick()
-        composeRule.onNodeWithText("Ring en vän").performScrollTo().performClick()
+        composeRule.onNodeWithText("Ring en vän").performClick()
         composeRule.onNodeWithText("Jag tror att svaret", substring = true).assertExists()
         composeRule.runOnIdle { composeRule.activity.onBackPressedDispatcher.onBackPressed() }
         composeRule.onNodeWithText("Fortsätt spel").performClick()
@@ -95,7 +95,7 @@ class AppSmokeTest {
             composeRule.waitUntil(timeoutMillis = 10_000) {
                 composeRule.onAllNodes(selectableAnswer).fetchSemanticsNodes().isNotEmpty()
             }
-            composeRule.onAllNodes(selectableAnswer).onFirst().performScrollTo().performClick()
+            composeRule.onAllNodes(selectableAnswer).onFirst().performClick()
         }
 
         composeRule.waitUntil(timeoutMillis = 10_000) {

@@ -26,10 +26,13 @@ import androidx.navigation.compose.NavHost
 import androidx.navigation.compose.composable
 import androidx.navigation.compose.rememberNavController
 import kotlinx.coroutines.flow.collectLatest
+import se.yourcompany.miljonaren.core.audio.MediaPlayerGameMusicPlayer
 import se.yourcompany.miljonaren.core.audio.SoundPoolGameAudioPlayer
 import se.yourcompany.miljonaren.domain.model.LifelineType
 import se.yourcompany.miljonaren.core.navigation.AppRoutes
+import se.yourcompany.miljonaren.feature.gameplay.GameplayOptionState
 import se.yourcompany.miljonaren.feature.gameplay.GameplayOptionUiState
+import se.yourcompany.miljonaren.feature.gameplay.GameplayPlayerUiState
 import se.yourcompany.miljonaren.feature.gameplay.AudienceVoteUiState
 import se.yourcompany.miljonaren.feature.gameplay.LifelineAdviceUiState
 import se.yourcompany.miljonaren.feature.gameplay.GameplayScreen
@@ -56,6 +59,8 @@ import se.yourcompany.miljonaren.tv.history.HistoryViewModelFactory
 import se.yourcompany.miljonaren.tv.settings.SettingsViewModel
 import se.yourcompany.miljonaren.tv.settings.SettingsViewModelFactory
 
+private const val TIMER_URGENT_THRESHOLD_MS = 10_000L
+
 class MainActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
@@ -81,6 +86,9 @@ private fun MillionaireTvRoot() {
     val audioPlayer = remember(context) {
         SoundPoolGameAudioPlayer(context.applicationContext)
     }
+    val musicPlayer = remember(context) {
+        MediaPlayerGameMusicPlayer(context.applicationContext)
+    }
     val gameViewModel: GameViewModel = viewModel(factory = gameViewModelFactory)
     val historyViewModel: HistoryViewModel = viewModel(factory = historyViewModelFactory)
     val settingsViewModel: SettingsViewModel = viewModel(factory = settingsViewModelFactory)
@@ -88,6 +96,10 @@ private fun MillionaireTvRoot() {
     val historyState by historyViewModel.state.collectAsState()
     val settingsState by settingsViewModel.state.collectAsState()
     val soundEnabled by rememberUpdatedState(settingsState.soundEnabled)
+    val shouldPlayMusic = settingsState.soundEnabled &&
+        uiState.session != null &&
+        uiState.result == null &&
+        !uiState.isPaused
     val defaultPlayerNames = listOf(
         stringResource(id = R.string.default_player_name, 1),
         stringResource(id = R.string.default_player_name, 2),
@@ -138,6 +150,16 @@ private fun MillionaireTvRoot() {
         onDispose {
             audioPlayer.release()
         }
+    }
+
+    DisposableEffect(musicPlayer) {
+        onDispose {
+            musicPlayer.release()
+        }
+    }
+
+    LaunchedEffect(shouldPlayMusic) {
+        if (shouldPlayMusic) musicPlayer.start() else musicPlayer.stop()
     }
 
     LaunchedEffect(gameViewModel) {
@@ -387,6 +409,17 @@ private fun MillionaireTvRoot() {
                     timerLabel = uiState.remainingTimerMs?.let {
                         stringResource(id = R.string.gameplay_timer, ((it + 999L) / 1000L).toInt())
                     },
+                    isTimerUrgent = uiState.remainingTimerMs?.let { it <= TIMER_URGENT_THRESHOLD_MS } ?: false,
+                    players = activeSession.players.map { player ->
+                        GameplayPlayerUiState(
+                            label = stringResource(
+                                id = R.string.gameplay_player_score,
+                                player.name,
+                                player.score
+                            ),
+                            isActive = player.id == activeSession.activePlayer.id
+                        )
+                    },
                     fiftyFiftyLabel = stringResource(id = R.string.gameplay_lifeline_fifty_fifty),
                     isFiftyFiftyAvailable = !uiState.answerLocked && uiState.advice == null &&
                         !activeSession.hasUsedLifeline(
@@ -424,6 +457,12 @@ private fun MillionaireTvRoot() {
                     ),
                     options = activeQuestion.options.map { option ->
                         val visibleByLifeline = uiState.remainingOptionIds?.contains(option.id) ?: true
+                        val optionState = when {
+                            uiState.answerFeedback == null -> GameplayOptionState.NORMAL
+                            option.id == activeQuestion.correctOptionId -> GameplayOptionState.CORRECT
+                            option.id == uiState.selectedOptionId -> GameplayOptionState.WRONG
+                            else -> GameplayOptionState.DIMMED
+                        }
                         GameplayOptionUiState(
                             id = option.id,
                             displayText = stringResource(
@@ -431,7 +470,8 @@ private fun MillionaireTvRoot() {
                                 option.id,
                                 option.textSv
                             ),
-                            isEnabled = visibleByLifeline
+                            isEnabled = visibleByLifeline,
+                            state = optionState
                         )
                     },
                     answerFeedback = answerFeedback,

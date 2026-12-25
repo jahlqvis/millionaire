@@ -5,6 +5,7 @@ internal object SoundEffectResources {
         SoundEffect.ANSWER_SELECTED to "answer_selected",
         SoundEffect.ANSWER_CORRECT to "answer_correct",
         SoundEffect.ANSWER_WRONG to "answer_wrong",
-        SoundEffect.GAME_COMPLETE to "game_complete"
+        SoundEffect.GAME_COMPLETE to "game_complete",
+        SoundEffect.TIMER_TICK to "timer_tick"
     )
 }
