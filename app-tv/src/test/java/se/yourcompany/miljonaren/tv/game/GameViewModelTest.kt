@@ -237,6 +237,24 @@ class GameViewModelTest {
     }
 
     @Test
+    fun advanceRevealNow_movesToNextQuestionImmediately() = runTest {
+        val viewModel = createViewModel(questionCount = 6, answerRevealDelayMs = 5_000L)
+        viewModel.startGame(listOf("Anna", "Bengt"))
+        viewModel.submitAnswer("A")
+        runCurrent()
+        assertEquals(AnswerFeedback.CORRECT, viewModel.uiState.value.answerFeedback)
+
+        viewModel.advanceRevealNow()
+        advanceUntilIdle()
+
+        val state = viewModel.uiState.value
+        assertEquals("Fråga 2", state.currentQuestion?.textSv)
+        assertEquals("Bengt", state.session?.activePlayer?.name)
+        assertNull(state.answerFeedback)
+        assertFalse(state.answerLocked)
+    }
+
+    @Test
     fun turnIntro_isShownBeforeQuestionTimerStarts() = runTest {
         val viewModel = createViewModel(
             questionCount = 6,

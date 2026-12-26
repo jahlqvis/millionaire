@@ -49,6 +49,7 @@ import se.yourcompany.miljonaren.feature.history.HistoryScreen
 import se.yourcompany.miljonaren.feature.history.HistoryUiState
 import se.yourcompany.miljonaren.feature.home.HomeUiState
 import se.yourcompany.miljonaren.feature.home.HomeScreen
+import se.yourcompany.miljonaren.feature.playersetup.KnownPlayerUiState
 import se.yourcompany.miljonaren.feature.playersetup.PlayerSetupUiState
 import se.yourcompany.miljonaren.feature.playersetup.QuestionThemeUiState
 import se.yourcompany.miljonaren.feature.playersetup.PlayerSetupScreen
@@ -66,12 +67,10 @@ import se.yourcompany.miljonaren.tv.settings.SettingsViewModel
 import se.yourcompany.miljonaren.tv.settings.SettingsViewModelFactory
 
 private const val TIMER_URGENT_THRESHOLD_MS = 10_000L
+private const val QUESTION_TIME_LIMIT_MS = 30_000L
 
-private fun padPlayerNames(remembered: List<String>, defaults: List<String>): List<String> =
-    defaults.indices.map { index -> remembered.getOrNull(index) ?: defaults[index] }
-
-private fun rememberedPlayerCount(remembered: List<String>): Int =
-    if (remembered.isNotEmpty()) remembered.size.coerceIn(1, 4) else 2
+private fun initialPlayerNames(remembered: List<String>, defaults: List<String>): List<String> =
+    if (remembered.isNotEmpty()) remembered.take(4) else defaults.take(2)
 
 class MainActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
@@ -137,9 +136,6 @@ private fun MillionaireTvRoot() {
         stringResource(id = R.string.default_player_name, 4)
     )
     val minPlayersValidationError = stringResource(id = R.string.player_setup_validation_min_one)
-    var playerCount by remember {
-        mutableIntStateOf(rememberedPlayerCount(settingsState.lastPlayerNames))
-    }
     var selectedThemeId by remember(gameViewModel) {
         mutableStateOf(
             settingsState.lastThemeId.takeIf { id ->
@@ -154,25 +150,53 @@ private fun MillionaireTvRoot() {
     var showDiscardConfirmation by remember { mutableStateOf(false) }
     var showClearHistoryConfirmation by remember { mutableStateOf(false) }
     var playerNames by remember {
-        mutableStateOf(padPlayerNames(settingsState.lastPlayerNames, defaultPlayerNames))
+        mutableStateOf(initialPlayerNames(settingsState.lastPlayerNames, defaultPlayerNames))
     }
     var playerSetupError by remember { mutableStateOf<String?>(null) }
 
+    fun toggleKnownPlayer(name: String) {
+        val existingIndex = playerNames.indexOfFirst { it.trim().equals(name, ignoreCase = true) }
+        if (existingIndex >= 0) {
+            playerNames = playerNames.filterIndexed { index, _ -> index != existingIndex }
+        } else if (playerNames.size < 4) {
+            playerNames = playerNames + name
+        }
+    }
+
+    fun addBlankPlayer() {
+        if (playerNames.size < 4) {
+            playerNames = playerNames + ""
+        }
+    }
+
+    fun removePlayerAt(index: Int) {
+        if (index in playerNames.indices) {
+            playerNames = playerNames.filterIndexed { i, _ -> i != index }
+        }
+    }
+
     fun resetPlayerSetupForm() {
         val rememberedNames = settingsState.lastPlayerNames
-        playerCount = rememberedPlayerCount(rememberedNames)
         selectedThemeId = settingsState.lastThemeId.takeIf { id ->
             gameViewModel.questionThemes.any { it.id == id }
         } ?: gameViewModel.defaultQuestionThemeId
         roundCount = settingsState.lastRoundCount.takeIf { it in SUPPORTED_ROUND_COUNTS } ?: 5
         timerEnabled = settingsState.lastTimerEnabled
-        playerNames = padPlayerNames(rememberedNames, defaultPlayerNames)
+        playerNames = initialPlayerNames(rememberedNames, defaultPlayerNames)
         playerSetupError = null
     }
 
+    val knownPlayerChips = settingsState.knownPlayerNames.map { name ->
+        val selected = playerNames.any { it.trim().equals(name, ignoreCase = true) }
+        KnownPlayerUiState(
+            name = name,
+            isSelected = selected,
+            isEnabled = selected || playerNames.size < 4
+        )
+    }
     val playerSetupState = PlayerSetupUiState(
         title = stringResource(id = R.string.player_setup_title),
-        playerNameLabels = List(playerCount) { index ->
+        playerNameLabels = List(playerNames.size) { index ->
             stringResource(id = R.string.player_setup_player_label, index + 1)
         },
         backButtonLabel = stringResource(id = R.string.player_setup_back),
@@ -186,9 +210,13 @@ private fun MillionaireTvRoot() {
         timerOffLabel = stringResource(id = R.string.player_setup_timer_off),
         timerOnLabel = stringResource(id = R.string.player_setup_timer_on),
         timerEnabled = timerEnabled,
-        playerCount = playerCount,
+        playerCount = playerNames.size,
         names = playerNames,
-        validationError = playerSetupError
+        validationError = playerSetupError,
+        knownPlayersLabel = stringResource(id = R.string.player_setup_known_players),
+        knownPlayers = knownPlayerChips,
+        addPlayerLabel = stringResource(id = R.string.player_setup_add_player),
+        removePlayerLabel = stringResource(id = R.string.player_setup_remove_player)
     )
 
     DisposableEffect(audioPlayer) {
@@ -392,20 +420,22 @@ private fun MillionaireTvRoot() {
         composable(AppRoutes.PLAYER_SETUP) {
             PlayerSetupScreen(
                 state = playerSetupState,
-                onPlayerCountChanged = { updatedCount ->
-                    playerCount = updatedCount
-                },
                 onPlayerNameChanged = { index, newName ->
-                    playerNames = playerNames.toMutableList().apply {
-                        this[index] = newName
+                    playerNames = playerNames.mapIndexed { i, existing ->
+                        if (i == index) newName else existing
                     }
                 },
+                onKnownPlayerToggled = { name -> toggleKnownPlayer(name) },
+                onAddPlayer = { addBlankPlayer() },
+                onRemovePlayer = { index -> removePlayerAt(index) },
                 onThemeChanged = { selectedThemeId = it },
                 onRoundCountChanged = { roundCount = it },
                 onTimerEnabledChanged = { timerEnabled = it },
                 onStartGame = {
-                    val selectedNames = playerNames.take(playerCount).mapIndexed { index, name ->
-                        name.trim().ifBlank { defaultPlayerNames[index] }
+                    val selectedNames = playerNames.mapIndexed { index, name ->
+                        name.trim().ifBlank {
+                            defaultPlayerNames.getOrElse(index) { "Spelare ${index + 1}" }
+                        }
                     }
 
                     if (selectedNames.isEmpty()) {
@@ -414,7 +444,16 @@ private fun MillionaireTvRoot() {
                     }
 
                     playerSetupError = null
-                    settingsViewModel.rememberGameSetup(selectedNames, roundCount, timerEnabled, selectedThemeId)
+                    val knownNames = selectedNames.filterNot { name ->
+                        defaultPlayerNames.any { it == name }
+                    }
+                    settingsViewModel.rememberGameSetup(
+                        playerNames = selectedNames,
+                        roundCount = roundCount,
+                        timerEnabled = timerEnabled,
+                        themeId = selectedThemeId,
+                        knownNames = knownNames
+                    )
                     gameViewModel.startGame(selectedNames, roundCount, timerEnabled, selectedThemeId)
                     if (gameViewModel.uiState.value.result != null) {
                         navController.navigate(AppRoutes.RESULTS) {
@@ -466,45 +505,84 @@ private fun MillionaireTvRoot() {
                     activeQuestion.category,
                     difficultyLabel
                 )
+                val tieBreak = activeSession.tieBreak
+                val roundPips = if (tieBreak != null) {
+                    List(3) { index -> index < tieBreak.round }
+                } else {
+                    List(activeSession.maxRounds) { index -> index < activeSession.currentRound }
+                }
+                val finalRoundLabel = if (tieBreak == null && activeSession.currentRound == activeSession.maxRounds) {
+                    stringResource(id = R.string.gameplay_final_round)
+                } else null
+                val isFirstPlayerOfRound = activeSession.activePlayer.id == activeSession.players.first().id
+                val turnIntroLabel = when {
+                    tieBreak != null -> stringResource(
+                        id = R.string.gameplay_turn_intro_tiebreak,
+                        tieBreak.round,
+                        activeSession.activePlayer.name
+                    )
+                    activeSession.currentRound > 1 && isFirstPlayerOfRound -> stringResource(
+                        id = R.string.gameplay_turn_intro_round,
+                        activeSession.currentRound,
+                        activeSession.activePlayer.name
+                    )
+                    else -> stringResource(
+                        id = R.string.gameplay_turn_intro,
+                        activeSession.activePlayer.name
+                    )
+                }
+                val timerProgress = uiState.remainingTimerMs?.let {
+                    (it / QUESTION_TIME_LIMIT_MS.toFloat()).coerceIn(0f, 1f)
+                }
+                val lifelinesBlocked = uiState.answerLocked || uiState.advice != null || uiState.isTurnIntroVisible
 
                 val gameplayState = GameplayUiState(
-                    roundLabel = activeSession.tieBreak?.let { tie ->
+                    roundLabel = tieBreak?.let { tie ->
                         stringResource(id = R.string.gameplay_tiebreak_round, tie.round)
                     } ?: stringResource(id = R.string.gameplay_round, activeSession.currentRound, activeSession.maxRounds),
                     turnLabel = stringResource(
                         id = R.string.gameplay_turn,
                         activeSession.activePlayer.name
                     ),
-                    turnIntroLabel = stringResource(
-                        id = R.string.gameplay_turn_intro,
-                        activeSession.activePlayer.name
-                    ),
+                    turnIntroLabel = turnIntroLabel,
                     isTurnIntroVisible = uiState.isTurnIntroVisible,
+                    turnColorIndex = activeSession.currentPlayerIndex,
+                    roundPips = roundPips,
+                    finalRoundLabel = finalRoundLabel,
                     timerLabel = uiState.remainingTimerMs?.let {
                         stringResource(id = R.string.gameplay_timer, ((it + 999L) / 1000L).toInt())
                     },
+                    timerProgress = timerProgress,
                     isTimerUrgent = uiState.remainingTimerMs?.let { it <= TIMER_URGENT_THRESHOLD_MS } ?: false,
-                    players = activeSession.players.map { player ->
+                    players = activeSession.players.mapIndexed { index, player ->
+                        val eliminated = tieBreak?.remainingPlayerIds?.contains(player.id) == false
                         GameplayPlayerUiState(
                             label = stringResource(
-                                id = R.string.gameplay_player_score,
+                                id = if (eliminated) {
+                                    R.string.gameplay_player_score_eliminated
+                                } else {
+                                    R.string.gameplay_player_score
+                                },
                                 player.name,
                                 player.score
                             ),
-                            isActive = player.id == activeSession.activePlayer.id
+                            isActive = player.id == activeSession.activePlayer.id,
+                            colorIndex = index,
+                            score = player.score,
+                            isEliminated = eliminated
                         )
                     },
                     fiftyFiftyLabel = stringResource(id = R.string.gameplay_lifeline_fifty_fifty),
-                    isFiftyFiftyAvailable = !uiState.answerLocked && uiState.advice == null &&
+                    isFiftyFiftyAvailable = !lifelinesBlocked &&
                         !activeSession.hasUsedLifeline(
                             playerId = activeSession.activePlayer.id,
                             lifelineType = LifelineType.FIFTY_FIFTY
                         ),
                     audienceLabel = stringResource(id = R.string.gameplay_lifeline_audience),
-                    isAudienceAvailable = !uiState.answerLocked && uiState.advice == null &&
+                    isAudienceAvailable = !lifelinesBlocked &&
                         !activeSession.hasUsedLifeline(activeSession.activePlayer.id, LifelineType.AUDIENCE),
                     friendLabel = stringResource(id = R.string.gameplay_lifeline_friend),
-                    isFriendAvailable = !uiState.answerLocked && uiState.advice == null &&
+                    isFriendAvailable = !lifelinesBlocked &&
                         !activeSession.hasUsedLifeline(activeSession.activePlayer.id, LifelineType.PHONE_A_FRIEND),
                     advice = uiState.advice?.let { advice ->
                         val isAudience = advice.type == LifelineType.AUDIENCE
@@ -557,7 +635,10 @@ private fun MillionaireTvRoot() {
                         )
                     } else null,
                     isAnswerCorrect = isAnswerCorrect,
-                    answerLocked = uiState.answerLocked
+                    answerLocked = uiState.answerLocked,
+                    revealContinueLabel = if (uiState.answerLocked) {
+                        stringResource(id = R.string.gameplay_continue_next)
+                    } else null
                 )
 
                 GameplayScreen(
@@ -569,6 +650,7 @@ private fun MillionaireTvRoot() {
                     onUseFriend = { gameViewModel.useAdvice(LifelineType.PHONE_A_FRIEND) },
                     onDismissAdvice = { gameViewModel.dismissAdvice() },
                     onPause = pauseAndGoHome,
+                    onAdvanceReveal = { gameViewModel.advanceRevealNow() },
                     onAnswerSelected = { selectedOptionId ->
                         gameViewModel.submitAnswer(selectedOptionId)
                     }

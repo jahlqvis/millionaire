@@ -35,7 +35,8 @@ class QuestionThemeSelectionTest {
                     timerLabel = "Tidsgräns", timerOffLabel = "Av", timerOnLabel = "På",
                     timerEnabled = false, playerCount = 1, names = listOf("Anna"), validationError = null
                 ),
-                onPlayerCountChanged = {}, onPlayerNameChanged = { _, _ -> },
+                onPlayerNameChanged = { _, _ -> },
+                onKnownPlayerToggled = {}, onAddPlayer = {}, onRemovePlayer = {},
                 onThemeChanged = { chosen = it; selected = it },
                 onRoundCountChanged = {}, onTimerEnabledChanged = {}, onStartGame = {}, onBack = {}
             )

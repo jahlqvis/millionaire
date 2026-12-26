@@ -18,6 +18,7 @@ data class SettingsState(
     val lastRoundCount: Int = 5,
     val lastTimerEnabled: Boolean = false,
     val lastThemeId: String = "",
+    val knownPlayerNames: List<String> = emptyList(),
     val isBusy: Boolean = false,
     val hasError: Boolean = false
 )
@@ -34,7 +35,8 @@ class SettingsViewModel(
             lastPlayerNames = store.lastPlayerNames,
             lastRoundCount = store.lastRoundCount,
             lastTimerEnabled = store.lastTimerEnabled,
-            lastThemeId = store.lastThemeId
+            lastThemeId = store.lastThemeId,
+            knownPlayerNames = store.knownPlayerNames
         )
     )
     val state = _state.asStateFlow()
@@ -53,20 +55,41 @@ class SettingsViewModel(
         playerNames: List<String>,
         roundCount: Int,
         timerEnabled: Boolean,
-        themeId: String
+        themeId: String,
+        knownNames: List<String> = playerNames
     ) {
         store.lastPlayerNames = playerNames
         store.lastRoundCount = roundCount
         store.lastTimerEnabled = timerEnabled
         store.lastThemeId = themeId
+        store.knownPlayerNames = mergeKnownNames(knownNames, store.knownPlayerNames)
         _state.update {
             it.copy(
                 lastPlayerNames = store.lastPlayerNames,
                 lastRoundCount = store.lastRoundCount,
                 lastTimerEnabled = store.lastTimerEnabled,
-                lastThemeId = store.lastThemeId
+                lastThemeId = store.lastThemeId,
+                knownPlayerNames = store.knownPlayerNames
             )
         }
+    }
+
+    private fun mergeKnownNames(candidates: List<String>, existing: List<String>): List<String> {
+        val merged = mutableListOf<String>()
+        val seen = mutableSetOf<String>()
+        for (name in candidates + existing) {
+            val trimmed = name.trim()
+            if (trimmed.isEmpty()) continue
+            if (seen.add(trimmed.lowercase())) {
+                merged += trimmed
+            }
+            if (merged.size >= MAX_KNOWN_PLAYER_NAMES) break
+        }
+        return merged
+    }
+
+    private companion object {
+        const val MAX_KNOWN_PLAYER_NAMES = 8
     }
 
     fun setHistoryLimit(limit: Int) {

@@ -1,5 +1,7 @@
 package se.yourcompany.miljonaren.core.ui
 
+import androidx.compose.animation.animateColorAsState
+import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -7,6 +9,7 @@ import androidx.compose.foundation.focusable
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.interaction.collectIsFocusedAsState
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
@@ -45,39 +48,51 @@ fun TvOptionCard(
     val isFocused by interactionSource.collectIsFocusedAsState()
     val shape = RoundedCornerShape(16.dp)
 
-    val containerColor = when (state) {
-        TvOptionCardState.CORRECT -> TvTheme.Success.copy(alpha = 0.30f)
-        TvOptionCardState.WRONG -> TvTheme.Error.copy(alpha = 0.30f)
-        TvOptionCardState.DIMMED -> TvTheme.Surface
-        TvOptionCardState.NORMAL -> when {
-            !enabled -> TvTheme.Surface
-            isFocused -> TvTheme.SurfaceAlt
-            else -> TvTheme.Surface
-        }
-    }
-    val borderColor = when (state) {
-        TvOptionCardState.CORRECT -> TvTheme.Success
-        TvOptionCardState.WRONG -> TvTheme.Error
-        TvOptionCardState.DIMMED -> TvTheme.SurfaceAlt
-        TvOptionCardState.NORMAL -> if (isFocused) TvTheme.Accent else TvTheme.SurfaceAlt
-    }
+    val containerColor by animateColorAsState(
+        targetValue = when (state) {
+            TvOptionCardState.CORRECT -> TvTheme.Success.copy(alpha = 0.30f)
+            TvOptionCardState.WRONG -> TvTheme.Error.copy(alpha = 0.30f)
+            TvOptionCardState.DIMMED -> TvTheme.Surface
+            TvOptionCardState.NORMAL -> when {
+                !enabled -> TvTheme.Surface
+                isFocused -> TvTheme.SurfaceAlt
+                else -> TvTheme.Surface
+            }
+        },
+        label = "optionContainer"
+    )
+    val borderColor by animateColorAsState(
+        targetValue = when (state) {
+            TvOptionCardState.CORRECT -> TvTheme.Success
+            TvOptionCardState.WRONG -> TvTheme.Error
+            TvOptionCardState.DIMMED -> TvTheme.SurfaceAlt
+            TvOptionCardState.NORMAL -> if (isFocused) TvTheme.Accent else TvTheme.SurfaceAlt
+        },
+        label = "optionBorder"
+    )
+    val textColor by animateColorAsState(
+        targetValue = when (state) {
+            TvOptionCardState.CORRECT, TvOptionCardState.WRONG -> TvTheme.TextPrimary
+            TvOptionCardState.DIMMED -> TvTheme.TextSecondary
+            TvOptionCardState.NORMAL -> if (enabled) TvTheme.TextPrimary else TvTheme.TextSecondary
+        },
+        label = "optionText"
+    )
     val borderWidth = when {
         state == TvOptionCardState.CORRECT || state == TvOptionCardState.WRONG -> 3.dp
         state == TvOptionCardState.NORMAL && isFocused -> 2.dp
         else -> 1.dp
     }
-    val textColor = when (state) {
-        TvOptionCardState.CORRECT, TvOptionCardState.WRONG -> TvTheme.TextPrimary
-        TvOptionCardState.DIMMED -> TvTheme.TextSecondary
-        TvOptionCardState.NORMAL -> if (enabled) TvTheme.TextPrimary else TvTheme.TextSecondary
-    }
+    val scale by animateFloatAsState(
+        targetValue = if (isFocused && enabled && state == TvOptionCardState.NORMAL) 1.02f else 1f,
+        label = "optionScale"
+    )
 
     Box(
         modifier = modifier
             .fillMaxWidth()
             .then(if (height != null) Modifier.height(height) else Modifier.fillMaxHeight())
             .graphicsLayer {
-                val scale = if (isFocused && enabled && state == TvOptionCardState.NORMAL) 1.02f else 1f
                 scaleX = scale
                 scaleY = scale
             }
@@ -98,11 +113,32 @@ fun TvOptionCard(
             .padding(horizontal = 18.dp, vertical = 12.dp),
         contentAlignment = Alignment.CenterStart
     ) {
-        Text(
-            text = label,
-            color = textColor,
-            fontSize = 22.sp,
-            fontWeight = FontWeight.Medium
-        )
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            Text(
+                text = label,
+                color = textColor,
+                fontSize = 22.sp,
+                fontWeight = FontWeight.Medium,
+                modifier = Modifier.weight(1f)
+            )
+            when (state) {
+                TvOptionCardState.CORRECT -> Text(
+                    text = "✓",
+                    color = TvTheme.Success,
+                    fontSize = 26.sp,
+                    fontWeight = FontWeight.Bold
+                )
+                TvOptionCardState.WRONG -> Text(
+                    text = "✗",
+                    color = TvTheme.Error,
+                    fontSize = 26.sp,
+                    fontWeight = FontWeight.Bold
+                )
+                else -> Unit
+            }
+        }
     }
 }

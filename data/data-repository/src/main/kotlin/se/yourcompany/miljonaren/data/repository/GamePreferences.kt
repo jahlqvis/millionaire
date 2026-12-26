@@ -54,7 +54,29 @@ class GamePreferences(context: Context) : GameSettingsStore {
         get() = preferences.getString("last_theme_id", "").orEmpty()
         set(value) { preferences.edit().putString("last_theme_id", value).apply() }
 
+    override var knownPlayerNames: List<String>
+        get() {
+            val count = preferences.getInt("known_player_name_count", 0).coerceIn(0, MAX_KNOWN_PLAYER_NAMES)
+            return (0 until count).mapNotNull { index ->
+                preferences.getString("known_player_name_$index", null)?.takeIf { it.isNotBlank() }
+            }
+        }
+        set(value) {
+            val names = value.map { it.trim() }.filter { it.isNotEmpty() }.take(MAX_KNOWN_PLAYER_NAMES)
+            val editor = preferences.edit()
+            editor.putInt("known_player_name_count", names.size)
+            for (index in 0 until MAX_KNOWN_PLAYER_NAMES) {
+                if (index < names.size) {
+                    editor.putString("known_player_name_$index", names[index])
+                } else {
+                    editor.remove("known_player_name_$index")
+                }
+            }
+            editor.apply()
+        }
+
     private companion object {
         const val MAX_PLAYER_NAMES = 4
+        const val MAX_KNOWN_PLAYER_NAMES = 8
     }
 }

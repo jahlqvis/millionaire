@@ -23,6 +23,11 @@ class AppSmokeTest {
         }
     }
 
+    private fun startGameFromSetup() {
+        composeRule.onNodeWithText("Starta spel").performScrollTo().performClick()
+        waitForGameplay()
+    }
+
     @Test
     fun remoteCanOpenSetupAndStartGame() {
         fun press(key: Int) {
@@ -34,35 +39,29 @@ class AppSmokeTest {
         press(KeyEvent.KEYCODE_DPAD_DOWN)
         press(KeyEvent.KEYCODE_DPAD_CENTER)
         composeRule.onNodeWithText("Välj antal spelare").assertExists()
-        repeat(10) { press(KeyEvent.KEYCODE_DPAD_DOWN) }
-        press(KeyEvent.KEYCODE_DPAD_RIGHT)
-        press(KeyEvent.KEYCODE_DPAD_CENTER)
-        waitForGameplay()
+        startGameFromSetup()
         composeRule.onNodeWithText("50/50").assertExists()
     }
 
     @Test
     fun backPausesAndResumeReturnsToSameQuestion() {
         composeRule.onNodeWithText("Starta spel").performClick()
-        composeRule.onNodeWithText("1").performClick()
-        composeRule.onNodeWithText("Starta spel").performScrollTo().performClick()
-        waitForGameplay()
+        startGameFromSetup()
         composeRule.onNodeWithText("50/50").assertExists()
         composeRule.runOnIdle { composeRule.activity.onBackPressedDispatcher.onBackPressed() }
         composeRule.onNodeWithText("Fortsätt spel").assertExists()
         composeRule.onNodeWithText("Starta spel").performClick()
         composeRule.onNodeWithText("Avbryt").performClick()
         composeRule.onNodeWithText("Fortsätt spel").performClick()
+        waitForGameplay()
         composeRule.onNodeWithText("50/50").assertExists()
     }
 
     @Test
     fun lifelinesCanBeCombinedAndAdviceSurvivesPause() {
         composeRule.onNodeWithText("Starta spel").performClick()
-        composeRule.onNodeWithText("1").performClick()
         composeRule.onNodeWithText("30 sekunder").performScrollTo().performClick()
-        composeRule.onNodeWithText("Starta spel").performScrollTo().performClick()
-        waitForGameplay()
+        startGameFromSetup()
         composeRule.onNodeWithText("50/50").performClick()
         composeRule.onNodeWithText("Fråga publiken").performClick()
         composeRule.onNodeWithText("Fortsätt").assertExists()
@@ -81,6 +80,7 @@ class AppSmokeTest {
     fun settingsAreAccessibleFromHome() {
         composeRule.onNodeWithText("Inställningar").performClick()
         composeRule.onNodeWithText("Ljudeffekter").assertExists()
+        composeRule.onNodeWithText("Bakgrundsmusik").assertExists()
         composeRule.onNodeWithText("Antal sparade spel").assertExists()
         composeRule.onNodeWithText("Rensa historik").assertExists()
         composeRule.onNodeWithText("Tillbaka").performScrollTo().performClick()
@@ -90,9 +90,7 @@ class AppSmokeTest {
     @Test
     fun happyPath_startUseFiftyFiftyFinishAndSeeHistoryEntry() {
         composeRule.onNodeWithText("Starta spel").performClick()
-        composeRule.onNodeWithText("1").performClick()
-        composeRule.onNodeWithText("Starta spel").performScrollTo().performClick()
-
+        startGameFromSetup()
         composeRule.waitUntil(timeoutMillis = 10_000) {
             composeRule.onAllNodesWithText("50/50").fetchSemanticsNodes().isNotEmpty()
         }
@@ -100,13 +98,23 @@ class AppSmokeTest {
 
         val selectableAnswer = (hasText("A:", substring = true) or hasText("B:", substring = true) or
             hasText("C:", substring = true) or hasText("D:", substring = true)) and isEnabled()
-        repeat(5) {
+        var guard = 0
+        while (guard < 40 && composeRule.onAllNodesWithText("Resultat").fetchSemanticsNodes().isEmpty()) {
+            guard++
             composeRule.waitUntil(timeoutMillis = 10_000) {
-                composeRule.onAllNodes(selectableAnswer).fetchSemanticsNodes().isNotEmpty()
+                composeRule.onAllNodes(selectableAnswer).fetchSemanticsNodes().isNotEmpty() ||
+                    composeRule.onAllNodesWithText("Resultat").fetchSemanticsNodes().isNotEmpty()
             }
+            if (composeRule.onAllNodesWithText("Resultat").fetchSemanticsNodes().isNotEmpty()) break
             composeRule.onAllNodes(selectableAnswer).onFirst().performClick()
+            composeRule.waitUntil(timeoutMillis = 10_000) {
+                composeRule.onAllNodesWithText("Fortsätt").fetchSemanticsNodes().isNotEmpty() ||
+                    composeRule.onAllNodesWithText("Resultat").fetchSemanticsNodes().isNotEmpty()
+            }
+            if (composeRule.onAllNodesWithText("Fortsätt").fetchSemanticsNodes().isNotEmpty()) {
+                composeRule.onNodeWithText("Fortsätt").performClick()
+            }
         }
-
         composeRule.waitUntil(timeoutMillis = 10_000) {
             composeRule.onAllNodesWithText("Resultat").fetchSemanticsNodes().isNotEmpty()
         }

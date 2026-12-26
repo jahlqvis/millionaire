@@ -271,46 +271,59 @@ class GameViewModel(
                 delay(step)
                 revealRemainingMs -= step
             }
-            val session = _uiState.value.session ?: return@launch
-            val progressed = advanceTurnUseCase(session)
+            completeReveal()
+        }
+    }
 
-            if (progressed.status == GameStatus.FINISHED) {
-                val gameResult = finishGameUseCase(progressed)
-                getNextQuestionUseCase.recordCompletedGame()
-                _uiState.value = GameUiState(
-                    session = progressed,
-                    remainingOptionIds = null,
-                    result = gameResult,
-                    stats = buildGameStats(progressed)
-                )
-                _audioEvents.tryEmit(SoundEffect.GAME_COMPLETE)
-                persistCompletedGame(progressed, gameResult)
-                return@launch
-            }
+    fun advanceRevealNow() {
+        val state = _uiState.value
+        if (state.isPaused || !state.answerLocked || state.result != null) return
+        revealJob?.cancel()
+        revealRemainingMs = 0L
+        revealJob = viewModelScope.launch { completeReveal() }
+    }
 
-            val next = getNextQuestionUseCase(progressed)
-            if (next.question == null || next.updatedSession.status == GameStatus.FINISHED) {
-                val gameResult = finishGameUseCase(next.updatedSession)
-                getNextQuestionUseCase.recordCompletedGame()
-                _uiState.value = GameUiState(
-                    session = next.updatedSession,
-                    remainingOptionIds = null,
-                    result = gameResult,
-                    stats = buildGameStats(next.updatedSession)
-                )
-                _audioEvents.tryEmit(SoundEffect.GAME_COMPLETE)
-                persistCompletedGame(next.updatedSession, gameResult)
-                return@launch
-            }
+    private suspend fun completeReveal() {
+        if (_uiState.value.isPaused || !_uiState.value.answerLocked) return
+        val session = _uiState.value.session ?: return
+        val progressed = advanceTurnUseCase(session)
 
+        if (progressed.status == GameStatus.FINISHED) {
+            val gameResult = finishGameUseCase(progressed)
+            getNextQuestionUseCase.recordCompletedGame()
+            _uiState.value = GameUiState(
+                session = progressed,
+                remainingOptionIds = null,
+                result = gameResult,
+                stats = buildGameStats(progressed)
+            )
+            _audioEvents.tryEmit(SoundEffect.GAME_COMPLETE)
+            persistCompletedGame(progressed, gameResult)
+            return
+        }
+
+        val next = getNextQuestionUseCase(progressed)
+        if (next.question == null || next.updatedSession.status == GameStatus.FINISHED) {
+            val gameResult = finishGameUseCase(next.updatedSession)
+            getNextQuestionUseCase.recordCompletedGame()
             _uiState.value = GameUiState(
                 session = next.updatedSession,
-                currentQuestion = next.question,
-                timerEnabled = _uiState.value.timerEnabled,
-                remainingTimerMs = if (_uiState.value.timerEnabled) questionTimeLimitMs else null
+                remainingOptionIds = null,
+                result = gameResult,
+                stats = buildGameStats(next.updatedSession)
             )
-            beginTurnIntro()
+            _audioEvents.tryEmit(SoundEffect.GAME_COMPLETE)
+            persistCompletedGame(next.updatedSession, gameResult)
+            return
         }
+
+        _uiState.value = GameUiState(
+            session = next.updatedSession,
+            currentQuestion = next.question,
+            timerEnabled = _uiState.value.timerEnabled,
+            remainingTimerMs = if (_uiState.value.timerEnabled) questionTimeLimitMs else null
+        )
+        beginTurnIntro()
     }
 
     private fun beginTurnIntro(playSound: Boolean = true) {

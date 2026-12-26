@@ -18,6 +18,7 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 
@@ -73,7 +74,8 @@ fun TvSecondaryButton(
     onClick: () -> Unit,
     modifier: Modifier = Modifier,
     enabled: Boolean = true,
-    selected: Boolean = false
+    selected: Boolean = false,
+    height: Dp = 60.dp
 ) {
     val interactionSource = remember { MutableInteractionSource() }
     val isFocused by interactionSource.collectIsFocusedAsState()
@@ -97,7 +99,7 @@ fun TvSecondaryButton(
         ),
         modifier = modifier
             .fillMaxWidth()
-            .height(60.dp)
+            .height(height)
             .graphicsLayer {
                 val scale = if (isFocused) 1.02f else 1f
                 scaleX = scale

@@ -13,14 +13,45 @@ import se.yourcompany.miljonaren.domain.model.QuestionTheme
 import se.yourcompany.miljonaren.domain.usecase.StartGameUseCase
 
 class LocalQuestionRepositoryTest {
-    private fun question(id: String, difficulty: Difficulty) = Question(
+    private fun question(id: String, difficulty: Difficulty, category: String = "Test") = Question(
         id = id,
         textSv = "Fråga $id",
         options = listOf("A", "B", "C", "D").map { AnswerOption(it, it) },
         correctOptionId = "A",
-        category = "Test",
+        category = category,
         difficulty = difficulty
     )
+
+    @Test
+    fun difficultyWeights_rampFromEasyToHard() {
+        val early = difficultyWeights(0f, tieBreak = false)
+        val late = difficultyWeights(1f, tieBreak = false)
+        assertTrue(early.getValue(Difficulty.EASY) > early.getValue(Difficulty.HARD))
+        assertTrue(late.getValue(Difficulty.HARD) > late.getValue(Difficulty.EASY))
+        val tie = difficultyWeights(0.5f, tieBreak = true)
+        assertTrue(tie.getValue(Difficulty.HARD) > tie.getValue(Difficulty.MEDIUM))
+        assertTrue(tie.getValue(Difficulty.MEDIUM) > tie.getValue(Difficulty.EASY))
+    }
+
+    @Test
+    fun consecutiveQuestions_preferDifferentCategories() {
+        val pool = listOf(
+            question("a1", Difficulty.EASY, "A"), question("a2", Difficulty.EASY, "A"),
+            question("b1", Difficulty.EASY, "B"), question("b2", Difficulty.EASY, "B"),
+            question("c1", Difficulty.EASY, "C"), question("c2", Difficulty.EASY, "C")
+        )
+        val zeroRandom = object : Random() { override fun nextBits(bitCount: Int) = 0 }
+        val repository = LocalQuestionRepository(pool, random = zeroRandom)
+        val session = StartGameUseCase()(listOf("Anna"))
+        val first = repository.getNextQuestion(session)!!
+        val second = repository.getNextQuestion(session.copy(askedQuestionIds = setOf(first.id)))!!
+        val third = repository.getNextQuestion(
+            session.copy(askedQuestionIds = setOf(first.id, second.id))
+        )!!
+        assertTrue(first.category != second.category)
+        assertTrue(second.category != third.category)
+        assertEquals(3, setOf(first.category, second.category, third.category).size)
+    }
 
     @Test
     fun exhaustedPool_reusesLeastRecentlyUsedHardestQuestions() {

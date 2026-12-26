@@ -8,4 +8,5 @@ interface GameSettingsStore {
     var lastRoundCount: Int
     var lastTimerEnabled: Boolean
     var lastThemeId: String
+    var knownPlayerNames: List<String>
 }

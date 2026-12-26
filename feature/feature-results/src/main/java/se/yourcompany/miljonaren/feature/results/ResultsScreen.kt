@@ -1,5 +1,6 @@
 package se.yourcompany.miljonaren.feature.results
 
+import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
@@ -11,7 +12,13 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
@@ -45,6 +52,10 @@ fun ResultsScreen(
     onRematch: () -> Unit,
     onRestart: () -> Unit
 ) {
+    var bannerShown by remember { mutableStateOf(false) }
+    LaunchedEffect(Unit) { bannerShown = true }
+    val bannerScale by animateFloatAsState(if (bannerShown) 1f else 0.85f, label = "winnerScale")
+    val bannerAlpha by animateFloatAsState(if (bannerShown) 1f else 0f, label = "winnerAlpha")
     TvScreenScaffold {
         Column(
             modifier = Modifier
@@ -65,6 +76,11 @@ fun ResultsScreen(
                 shape = bannerShape,
                 modifier = Modifier
                     .fillMaxWidth()
+                    .graphicsLayer {
+                        scaleX = bannerScale
+                        scaleY = bannerScale
+                        alpha = bannerAlpha
+                    }
                     .border(
                         width = if (state.isTie) 1.dp else 2.dp,
                         color = if (state.isTie) TvTheme.SurfaceAlt else TvTheme.Accent,

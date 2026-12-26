@@ -9,6 +9,22 @@ import se.yourcompany.miljonaren.domain.model.Question
 import se.yourcompany.miljonaren.domain.model.QuestionTheme
 import se.yourcompany.miljonaren.domain.usecase.QuestionRepository
 
+internal fun difficultyWeights(progress: Float, tieBreak: Boolean): Map<Difficulty, Float> {
+    if (tieBreak) {
+        return mapOf(
+            Difficulty.EASY to 0.1f,
+            Difficulty.MEDIUM to 0.3f,
+            Difficulty.HARD to 1.0f
+        )
+    }
+    val clamped = progress.coerceIn(0f, 1f)
+    return mapOf(
+        Difficulty.EASY to (1f - clamped).coerceAtLeast(0.1f),
+        Difficulty.MEDIUM to 0.6f,
+        Difficulty.HARD to clamped.coerceAtLeast(0.1f)
+    )
+}
+
 interface QuestionUsageStore {
     /** Completed games, oldest first; each game contains pack-qualified question IDs in use order. */
     fun load(): List<List<String>>
@@ -36,6 +52,8 @@ class LocalQuestionRepository(
     private val currentGame = mutableListOf<String>()
     private val lastUsed = mutableMapOf<String, Long>()
     private val roundDifficulties = mutableMapOf<String, Difficulty>()
+    private val askedCategories = mutableSetOf<String>()
+    private var lastCategory: String? = null
     private var sequence = 0L
 
     init {
@@ -60,6 +78,8 @@ class LocalQuestionRepository(
         currentGame.clear()
         lastUsed.clear()
         roundDifficulties.clear()
+        askedCategories.clear()
+        lastCategory = null
         sequence = 0L
         recentGames.flatten().forEach { lastUsed[it] = sequence++ }
     }
@@ -83,7 +103,8 @@ class LocalQuestionRepository(
         val fresh = notAsked.filter { usageKey(it.id) !in recentIds }
         val question = if (fresh.isNotEmpty()) {
             val balanced = if (session == null) fresh else balancedPool(fresh, session)
-            balanced[random.nextInt(balanced.size)]
+            val preferred = preferCategoryVariety(balanced)
+            preferred[random.nextInt(preferred.size)]
         } else {
             val reusable = notAsked.ifEmpty { allQuestions }
             val hardest = reusable.maxOf { it.difficulty.ordinal }
@@ -93,10 +114,19 @@ class LocalQuestionRepository(
         val key = usageKey(question.id)
         lastUsed[key] = sequence++
         currentGame += key
+        lastCategory = question.category
+        askedCategories += question.category
         return question
     }
 
-    private fun usageKey(questionId: String): String = "${activePack.theme.id}::$questionId"
+    private fun preferCategoryVariety(pool: List<Question>): List<Question> {
+        if (pool.size <= 1) return pool
+        val unused = pool.filter { it.category !in askedCategories }
+        if (unused.isNotEmpty()) return unused
+        val differentFromLast = pool.filter { it.category != lastCategory }
+        if (differentFromLast.isNotEmpty()) return differentFromLast
+        return pool
+    }
 
     private fun balancedPool(fresh: List<Question>, session: GameSession): List<Question> {
         val tie = session.tieBreak
@@ -109,8 +139,30 @@ class LocalQuestionRepository(
                 val maximum = groups.values.maxOf { it.size }
                 groups.filterValues { it.size == maximum }.keys.toList()
             }
-            candidates[random.nextInt(candidates.size)]
+            chooseDifficulty(candidates, session)
         }
         return fresh.filter { it.difficulty == difficulty }.ifEmpty { fresh }
     }
+
+    private fun chooseDifficulty(candidates: List<Difficulty>, session: GameSession): Difficulty {
+        if (candidates.size == 1) return candidates.first()
+        val tieBreak = session.tieBreak != null
+        val progress = if (tieBreak) {
+            1f
+        } else {
+            val rounds = (session.maxRounds - 1).coerceAtLeast(1)
+            ((session.currentRound - 1).toFloat() / rounds).coerceIn(0f, 1f)
+        }
+        val weights = difficultyWeights(progress, tieBreak)
+        val total = candidates.sumOf { (weights[it] ?: 1f).toDouble() }.toFloat()
+        if (total <= 0f) return candidates.first()
+        var pick = random.nextFloat() * total
+        for (candidate in candidates) {
+            pick -= weights[candidate] ?: 1f
+            if (pick <= 0f) return candidate
+        }
+        return candidates.last()
+    }
+
+    private fun usageKey(questionId: String): String = "${activePack.theme.id}::$questionId"
 }

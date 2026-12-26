@@ -56,6 +56,17 @@ class SettingsViewModelTest {
         assertEquals(10, state.lastRoundCount)
         assertTrue(state.lastTimerEnabled)
         assertEquals("general", state.lastThemeId)
+        assertEquals(listOf("Anna", "Bengt"), state.knownPlayerNames)
+    }
+
+    @Test
+    fun rememberGameSetup_accumulatesKnownPlayerNamesWithoutDuplicates() = runTest {
+        val store = FakeStore()
+        val viewModel = SettingsViewModel(store, FakeHistory())
+        viewModel.rememberGameSetup(listOf("Anna", "Bengt"), 5, false, "general")
+        viewModel.rememberGameSetup(listOf("Cilla", "anna"), 5, false, "general")
+        assertEquals(listOf("Cilla", "anna", "Bengt"), store.knownPlayerNames)
+        assertEquals(listOf("Cilla", "anna", "Bengt"), viewModel.state.value.knownPlayerNames)
     }
 
     @Test
@@ -81,6 +92,7 @@ class SettingsViewModelTest {
         override var lastRoundCount = 5
         override var lastTimerEnabled = false
         override var lastThemeId = ""
+        override var knownPlayerNames: List<String> = emptyList()
     }
 
     private class FakeHistory : GameHistoryRepository {

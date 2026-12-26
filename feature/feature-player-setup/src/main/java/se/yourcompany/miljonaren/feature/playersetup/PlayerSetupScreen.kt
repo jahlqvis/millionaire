@@ -3,7 +3,9 @@ package se.yourcompany.miljonaren.feature.playersetup
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
@@ -30,6 +32,12 @@ import se.yourcompany.miljonaren.core.ui.TvTheme
 
 data class QuestionThemeUiState(val id: String, val name: String)
 
+data class KnownPlayerUiState(
+    val name: String,
+    val isSelected: Boolean,
+    val isEnabled: Boolean
+)
+
 data class PlayerSetupUiState(
     val title: String,
     val playerNameLabels: List<String>,
@@ -46,14 +54,20 @@ data class PlayerSetupUiState(
     val timerEnabled: Boolean,
     val playerCount: Int,
     val names: List<String>,
-    val validationError: String?
+    val validationError: String?,
+    val knownPlayersLabel: String = "",
+    val knownPlayers: List<KnownPlayerUiState> = emptyList(),
+    val addPlayerLabel: String = "",
+    val removePlayerLabel: String = ""
 )
 
 @Composable
 fun PlayerSetupScreen(
     state: PlayerSetupUiState,
-    onPlayerCountChanged: (Int) -> Unit,
     onPlayerNameChanged: (Int, String) -> Unit,
+    onKnownPlayerToggled: (String) -> Unit,
+    onAddPlayer: () -> Unit,
+    onRemovePlayer: (Int) -> Unit,
     onThemeChanged: (String) -> Unit,
     onRoundCountChanged: (Int) -> Unit,
     onTimerEnabledChanged: (Boolean) -> Unit,
@@ -67,7 +81,7 @@ fun PlayerSetupScreen(
                 .fillMaxWidth()
                 .widthIn(max = 900.dp)
                 .verticalScroll(rememberScrollState()),
-            verticalArrangement = Arrangement.spacedBy(20.dp)
+            verticalArrangement = Arrangement.spacedBy(16.dp)
         ) {
             Text(
                 text = state.title,
@@ -76,46 +90,77 @@ fun PlayerSetupScreen(
                 fontWeight = FontWeight.Bold
             )
 
-            Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-                (1..4).forEach { count ->
-                    TvSecondaryButton(
-                        label = count.toString(),
-                        onClick = { onPlayerCountChanged(count) },
-                        selected = state.playerCount == count,
-                        modifier = Modifier.weight(1f)
-                    )
+            if (state.knownPlayers.isNotEmpty()) {
+                Text(
+                    text = state.knownPlayersLabel,
+                    color = TvTheme.TextPrimary,
+                    fontSize = 22.sp
+                )
+                state.knownPlayers.chunked(3).forEach { chips ->
+                    Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                        chips.forEach { chip ->
+                            TvSecondaryButton(
+                                label = chip.name,
+                                onClick = { onKnownPlayerToggled(chip.name) },
+                                selected = chip.isSelected,
+                                enabled = chip.isEnabled,
+                                modifier = Modifier.weight(1f)
+                            )
+                        }
+                        repeat(3 - chips.size) {
+                            Spacer(modifier = Modifier.weight(1f))
+                        }
+                    }
                 }
             }
 
             repeat(state.playerCount) { index ->
-                OutlinedTextField(
-                    modifier = Modifier.fillMaxWidth().onPreviewKeyEvent { event ->
-                        if (event.type != KeyEventType.KeyDown) false else when (event.key) {
-                            Key.DirectionDown -> focusManager.moveFocus(FocusDirection.Down)
-                            Key.DirectionUp -> focusManager.moveFocus(FocusDirection.Up)
-                            else -> false
-                        }
-                    },
-                    value = state.names[index],
-                    onValueChange = { onPlayerNameChanged(index, it) },
-                    label = {
-                        Text(
-                            text = state.playerNameLabels[index],
-                            color = TvTheme.TextSecondary
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.spacedBy(12.dp),
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    OutlinedTextField(
+                        modifier = Modifier.weight(1f).onPreviewKeyEvent { event ->
+                            if (event.type != KeyEventType.KeyDown) false else when (event.key) {
+                                Key.DirectionDown -> focusManager.moveFocus(FocusDirection.Down)
+                                Key.DirectionUp -> focusManager.moveFocus(FocusDirection.Up)
+                                else -> false
+                            }
+                        },
+                        value = state.names.getOrElse(index) { "" },
+                        onValueChange = { onPlayerNameChanged(index, it) },
+                        label = {
+                            Text(
+                                text = state.playerNameLabels.getOrElse(index) { "" },
+                                color = TvTheme.TextSecondary
+                            )
+                        },
+                        singleLine = true,
+                        colors = TextFieldDefaults.colors(
+                            focusedTextColor = TvTheme.TextPrimary,
+                            unfocusedTextColor = TvTheme.TextPrimary,
+                            focusedContainerColor = TvTheme.Surface,
+                            unfocusedContainerColor = TvTheme.Surface,
+                            focusedIndicatorColor = TvTheme.Accent,
+                            unfocusedIndicatorColor = TvTheme.SurfaceAlt,
+                            cursorColor = TvTheme.Accent
                         )
-                    },
-                    singleLine = true,
-                    colors = TextFieldDefaults.colors(
-                        focusedTextColor = TvTheme.TextPrimary,
-                        unfocusedTextColor = TvTheme.TextPrimary,
-                        focusedContainerColor = TvTheme.Surface,
-                        unfocusedContainerColor = TvTheme.Surface,
-                        focusedIndicatorColor = TvTheme.Accent,
-                        unfocusedIndicatorColor = TvTheme.SurfaceAlt,
-                        cursorColor = TvTheme.Accent
                     )
-                )
+                    TvSecondaryButton(
+                        label = state.removePlayerLabel,
+                        onClick = { onRemovePlayer(index) },
+                        modifier = Modifier.width(140.dp)
+                    )
+                }
             }
+
+            TvSecondaryButton(
+                label = state.addPlayerLabel,
+                onClick = onAddPlayer,
+                enabled = state.playerCount < 4,
+                modifier = Modifier.fillMaxWidth()
+            )
 
             Text(text = state.themeLabel, color = TvTheme.TextPrimary, fontSize = 22.sp)
             state.themes.forEach { theme ->
