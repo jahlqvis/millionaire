@@ -1,0 +1,72 @@
+name: CI
+
+on:
+  push:
+    branches: [ main ]
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  verify:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Set up JDK 17
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "17"
+
+      - name: Set up Gradle
+        uses: gradle/actions/setup-gradle@v4
+
+      - name: Set up Android SDK
+        uses: android-actions/setup-android@v3
+
+      - name: Install Android SDK packages
+        run: sdkmanager "platform-tools" "platforms;android-35" "build-tools;35.0.0"
+
+      - name: Audit question library
+        run: python3 tools/audit-questions.py --strict
+
+      - name: Unit tests
+        run: >
+          ./gradlew
+          :app-tv:testDebugUnitTest
+          :domain:domain-usecase:test
+          :data:data-repository:testDebugUnitTest
+          :data:data-local-content:test
+          --stacktrace
+
+      - name: Android Lint
+        run: ./gradlew :app-tv:lintDebug --stacktrace
+
+      - name: Test coverage reports
+        run: ./gradlew koverXmlReport koverHtmlReport --stacktrace
+
+      - name: Assemble debug and compile instrumented tests
+        run: ./gradlew :app-tv:assembleDebug :app-tv:compileDebugAndroidTestKotlin --stacktrace
+
+      - name: Validate release build with R8 (unsigned in CI)
+        run: ./gradlew :app-tv:assembleRelease --stacktrace
+
+      - name: Upload debug APK
+        uses: actions/upload-artifact@v4
+        with:
+          name: app-tv-debug
+          path: app-tv/build/outputs/apk/debug/app-tv-debug.apk
+
+      - name: Upload coverage reports
+        uses: actions/upload-artifact@v4
+        with:
+          name: coverage-reports
+          path: |
+            app-tv/build/reports/kover
+            data/data-local-content/build/reports/kover
+            data/data-repository/build/reports/kover
+            domain/domain-usecase/build/reports/kover

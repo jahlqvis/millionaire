@@ -1,6 +1,6 @@
 # Product Specification: Miljonaren TV
 
-This document captures the agreed product vision and requirements. The current implementation does not yet satisfy every requirement below.
+This document captures the agreed product vision and requirements. As of 0.11.0 the core first-release scope below is implemented, with 600 reviewed questions in the default **Blandat** pack; additional themed packs remain a future content extension.
 
 ## Vision and audience
 
@@ -21,7 +21,7 @@ Miljonaren TV is a Swedish, family-friendly party quiz for friends and family pl
 - Pressing Back during a game pauses it and returns to the main menu, where an option to resume is available.
 - Resume returns to the same game state. Timers and answer-feedback countdowns do not advance while the game is paused.
 - Starting a new game while one is paused requires confirmation before discarding the paused game.
-- The paused game is available only while the app remains open. Closing or restarting the app loses the game.
+- The paused game is saved locally and restored as paused after process death or app restart (implemented in 0.10.0).
 
 ### Optional timer
 
@@ -55,7 +55,8 @@ Audience and friend suggestions should each be correct approximately 80% of the 
 - Select a random mix of categories and difficulty levels, balancing difficulty across players within each round.
 - Avoid reusing questions within a game when possible. Across games, avoid questions from the last 10 completed games when possible.
 - If fresh questions run out, including during tie-breakers, reuse eligible questions from the hardest difficulty first, preferring the least recently used within that difficulty. Continue to balance difficulty between players where possible.
-- Target 600 reviewed questions for the initial library, distributed across categories and difficulty levels. A four-player, 10-round game requires 40 questions; up to three tie-breaker rounds can add 12. Eleven maximum-length games could therefore use up to 572 questions, although the distribution of difficulties may still require reuse.
+- Bundle 600 reviewed questions for the initial library, distributed across categories and difficulty levels (delivered in 0.9.0: 176 EASY / 265 MEDIUM / 159 HARD, every category ≥10 HARD, balanced answer positions). A four-player, 10-round game requires 40 questions; up to three tie-breaker rounds can add 12. Eleven maximum-length games could therefore use up to 572 questions, although the distribution of difficulties may still require reuse.
+- Players can flag a question from the paused menu; flagged question IDs and texts are stored locally and listed in Settings for later review (implemented in 0.9.0).
 - Questions will be created and reviewed in a separate AI session, then added to the project as JSON files and bundled into app builds. Use a JSON format with stable question IDs, category, difficulty, question text, four answers and the correct answer. Validate imports for missing fields and duplicate questions or IDs within a pack. Recent-use tracking distinguishes questions from different themes.
 
 ## Results, history and audio
@@ -82,4 +83,4 @@ Expand content and prioritize further improvements based on playtesting. No onli
 
 ## Open decisions
 
-- Question category and difficulty distribution, and the review process for accuracy and family suitability.
+- The initial category/difficulty distribution and editorial review process are defined and enforced by `tools/audit-questions.py` and `QuestionLibraryQualityTest`; ongoing review continues through in-app question flagging and playtests.

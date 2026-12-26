@@ -6,6 +6,7 @@ plugins {
     alias(libs.plugins.kotlin.kapt) apply false
     alias(libs.plugins.ksp) apply false
     alias(libs.plugins.hilt.android) apply false
+    alias(libs.plugins.kotlinx.kover) apply false
 }
 
 tasks.register("clean", Delete::class) {

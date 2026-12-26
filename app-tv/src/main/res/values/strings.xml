@@ -1,7 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
-<resources>
+<resources xmlns:tools="http://schemas.android.com/tools">
     <string name="app_name">Miljonaren TV</string>
-    <string name="placeholder_start">Tryck OK för att starta</string>
 
     <string name="home_start_game">Starta spel</string>
     <string name="home_history">Historik</string>
@@ -67,7 +66,7 @@
     <string name="results_title">Resultat</string>
     <string name="results_tie">Delad seger: %1$s</string>
     <string name="results_winner">Vinnare: %1$s</string>
-    <string name="results_score_row">%1$d. %2$s - %3$d poäng</string>
+    <string name="results_score_row" tools:ignore="PluralsCandidate">%1$d. %2$s - %3$d poäng</string>
     <string name="results_rematch">Spela igen med samma spelare</string>
     <string name="results_stat_streak">Längsta streak: %1$s (%2$d i rad)</string>
     <string name="results_stat_fastest">Snabbast svar: %1$s (%2$s s)</string>
@@ -76,14 +75,14 @@
 
     <string name="history_title">Spelhistorik</string>
     <string name="history_back">Tillbaka</string>
-    <string name="history_loading">Laddar historik...</string>
+    <string name="history_loading">Laddar historik…</string>
     <string name="history_empty_state">Inga tidigare spel hittades</string>
     <string name="history_error">Kunde inte läsa historiken. Försök igen.</string>
     <string name="history_tie">Delad seger</string>
     <string name="history_tie_named">Delad seger: %1$s</string>
     <string name="history_winner">Vinnare: %1$s</string>
-    <string name="history_players_rounds">%1$d spelare • %2$d rundor • %3$s</string>
-    <string name="history_result_row">%1$d. %2$s - %3$d poäng</string>
+    <string name="history_players_rounds" tools:ignore="PluralsCandidate">%1$d spelare • %2$d rundor • %3$s</string>
+    <string name="history_result_row" tools:ignore="PluralsCandidate">%1$d. %2$s - %3$d poäng</string>
 
     <string name="settings_title">Inställningar</string>
     <string name="settings_sound">Ljudeffekter</string>

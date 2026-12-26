@@ -18,6 +18,7 @@ import se.yourcompany.miljonaren.domain.usecase.SubmitAnswerUseCase
 class GameViewModelFactory(
     private val context: Context
 ) : ViewModelProvider.Factory {
+    @Suppress("UNCHECKED_CAST")
     override fun <T : ViewModel> create(modelClass: Class<T>): T {
         if (modelClass.isAssignableFrom(GameViewModel::class.java)) {
             val app = context.applicationContext as? App
