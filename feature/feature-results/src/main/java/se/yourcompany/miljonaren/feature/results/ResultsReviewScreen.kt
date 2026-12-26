@@ -31,7 +31,8 @@ import se.yourcompany.miljonaren.core.ui.focusOnAppear
 data class ResultsReviewItemUiState(
     val questionLabel: String,
     val answerLabel: String,
-    val correctAnswerLabel: String
+    val correctAnswerLabel: String,
+    val explanationLabel: String? = null
 )
 
 data class ResultsReviewPlayerUiState(
@@ -148,6 +149,13 @@ private fun ReviewQuestionCard(item: ResultsReviewItemUiState) {
                 fontSize = 18.sp,
                 fontWeight = FontWeight.Medium
             )
+            item.explanationLabel?.let { explanation ->
+                Text(
+                    text = explanation,
+                    color = TvTheme.TextSecondary,
+                    fontSize = 17.sp
+                )
+            }
         }
     }
 }

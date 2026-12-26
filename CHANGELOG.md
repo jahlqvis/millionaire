@@ -1,5 +1,12 @@
 # Changelog
 
+## 0.13.0 — Explanations after reveal
+- Added reviewed Swedish `explanationSv` to all 600 questions (20–160 characters), shown after the answer reveal with a **“Visste du att?”** label and kept within a two-line banner.
+- Reveal timing is now 7 seconds when a question has an explanation and 5 seconds otherwise; **Fortsätt** still skips immediately, and pause/restore preserves the correct duration.
+- The missed-question review now shows explanations alongside the correct answers.
+- Parser, audit script and quality tests validate explanation presence, length, punctuation, whitespace and uniqueness; saved-game snapshots retain explanations and remaining reveal time.
+- Version 0.13.0 (versionCode 13).
+
 ## 0.12.0 — Gameplay & content polish
 - Player setup can shuffle the turn order before starting; the shuffled order is remembered.
 - Paused games now show a summary card on Home (theme, round, scores), and an explicit **Avsluta spel** action with confirmation replaces starting a new game directly from the paused state.

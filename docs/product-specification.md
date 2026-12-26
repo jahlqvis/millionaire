@@ -1,6 +1,6 @@
 # Product Specification: Miljonaren TV
 
-This document captures the agreed product vision and requirements. As of 0.12.0 the core first-release scope below is implemented, with 600 reviewed questions in the default **Blandat** pack; additional themed packs remain a future content extension.
+This document captures the agreed product vision and requirements. As of 0.13.0 the core first-release scope below is implemented, with 600 reviewed questions (each with an explanation) in the default **Blandat** pack; additional themed packs remain a future content extension.
 
 ## Vision and audience
 
@@ -14,7 +14,7 @@ Miljonaren TV is a Swedish, family-friendly party quiz for friends and family pl
 - At setup, the host chooses one bundled question theme for the whole game. The existing mixed questions are the default theme.
 - A standard game should target 10–15 minutes. Longer configurations, especially 10 rounds, may take longer.
 - Award one point for a correct answer and no points for an incorrect answer or timeout. Do not penalize mistakes.
-- After an answer or timeout, show the correct answer and the outcome for 5 seconds, then advance automatically.
+- After an answer or timeout, show the correct answer and the outcome for 5 seconds, or 7 seconds when the question has an explanation, then advance automatically. The host/player can advance immediately with **Fortsätt**.
 - The player with the highest score wins, subject to the tie-breaker rules below.
 
 ### Pause and resume
@@ -58,13 +58,14 @@ Audience and friend suggestions should each be correct approximately 80% of the 
 - Avoid reusing questions within a game when possible. Across games, avoid questions from the last 10 completed games when possible.
 - If fresh questions run out, including during tie-breakers, reuse eligible questions from the hardest difficulty first, preferring the least recently used within that difficulty. Continue to balance difficulty between players where possible.
 - Bundle 600 reviewed questions for the initial library, distributed across categories and difficulty levels (delivered in 0.9.0: 176 EASY / 265 MEDIUM / 159 HARD, every category ≥10 HARD, balanced answer positions). A four-player, 10-round game requires 40 questions; up to three tie-breaker rounds can add 12. Eleven maximum-length games could therefore use up to 572 questions, although the distribution of difficulties may still require reuse.
+- Every bundled question includes a reviewed, concise Swedish explanation (`explanationSv`, 20–160 characters), shown after the reveal with a **“Visste du att?”** prefix. Explanations are also shown in the missed-question review.
 - Players can flag a question from the paused menu; flagged question IDs and texts are stored locally and listed in Settings for later review (implemented in 0.9.0).
-- Questions will be created and reviewed in a separate AI session, then added to the project as JSON files and bundled into app builds. Use a JSON format with stable question IDs, category, difficulty, question text, four answers and the correct answer. Validate imports for missing fields and duplicate questions or IDs within a pack. Recent-use tracking distinguishes questions from different themes.
+- Questions will be created and reviewed in a separate AI session, then added to the project as JSON files and bundled into app builds. Use a JSON format with stable question IDs, category, difficulty, question text, four answers, the correct answer and an explanation. Validate imports for missing fields and duplicate questions or IDs within a pack. Recent-use tracking distinguishes questions from different themes.
 
 ## Results, history and audio
 
 - Show the winner or shared winners and the players' scores at the end of a game.
-- After a game, provide a review of missed questions grouped by player, showing each player's answer (or timeout) and the correct answer.
+- After a game, provide a review of missed questions grouped by player, showing each player's answer (or timeout), the correct answer and the question's explanation.
 - Store recent completed games locally, including player names, scores and placements, and make them available in the history screen.
 - Make the history retention limit configurable in settings, with a default of 100 games. Players can clear their game history.
 - Track question use separately from displayed game history, so clearing history or changing its retention limit does not inadvertently reset repeat avoidance.

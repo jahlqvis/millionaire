@@ -32,7 +32,8 @@ data class QuestionOutcome(
     val correctOptionId: String,
     val correctAnswerText: String,
     val isCorrect: Boolean,
-    val isTimeout: Boolean
+    val isTimeout: Boolean,
+    val explanationText: String? = null
 )
 
 data class GameStats(

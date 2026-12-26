@@ -18,6 +18,7 @@ import se.yourcompany.miljonaren.domain.model.GameResult
 import se.yourcompany.miljonaren.domain.model.GameSession
 import se.yourcompany.miljonaren.domain.model.GameStatus
 import se.yourcompany.miljonaren.domain.model.LifelineType
+import se.yourcompany.miljonaren.domain.model.Question
 import se.yourcompany.miljonaren.domain.usecase.ApplyFiftyFiftyUseCase
 import se.yourcompany.miljonaren.domain.usecase.AdvanceTurnUseCase
 import se.yourcompany.miljonaren.domain.usecase.FinishGameUseCase
@@ -40,6 +41,7 @@ class GameViewModel(
     private val saveCompletedGameUseCase: SaveCompletedGameUseCase =
         SaveCompletedGameUseCase(NoOpGameHistoryRepository()),
     private val answerRevealDelayMs: Long = 5000L,
+    private val explanationRevealDelayMs: Long = 7000L,
     private val questionTimeLimitMs: Long = 30_000L,
     private val timerTickWindowMs: Long = 10_000L,
     private val urgentTimerWindowMs: Long = 3_000L,
@@ -86,7 +88,7 @@ class GameViewModel(
         fastestAnswerMs = savedStats.fastestAnswerMs
         fastestAnswerPlayerName = savedStats.fastestAnswerPlayerName
         revealRemainingMs = if (saved.answerLocked) {
-            savedStats.revealRemainingMs.coerceIn(0L, answerRevealDelayMs)
+            savedStats.revealRemainingMs.coerceIn(0L, revealDurationMs(saved.currentQuestion))
         } else {
             0L
         }
@@ -323,6 +325,7 @@ class GameViewModel(
             selectedAnswerText = selectedAnswerText,
             correctOptionId = activeQuestion.correctOptionId,
             correctAnswerText = correctAnswerText,
+            explanationText = activeQuestion.explanationSv,
             isCorrect = evaluated.isCorrect,
             isTimeout = selectedOptionId == null
         )
@@ -349,10 +352,13 @@ class GameViewModel(
             }
         )
 
-        revealRemainingMs = answerRevealDelayMs
+        revealRemainingMs = revealDurationMs(activeQuestion)
         persistSnapshot()
         scheduleReveal()
     }
+
+    private fun revealDurationMs(question: Question?): Long =
+        if (!question?.explanationSv.isNullOrBlank()) explanationRevealDelayMs else answerRevealDelayMs
 
     fun pauseGame() {
         if (_uiState.value.session == null || _uiState.value.result != null || _uiState.value.isPaused) return

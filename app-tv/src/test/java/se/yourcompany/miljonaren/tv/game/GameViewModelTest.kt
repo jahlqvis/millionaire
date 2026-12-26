@@ -685,8 +685,65 @@ class GameViewModelTest {
     }
 
     @Test
+    fun answerFeedback_remainsVisibleForSevenSecondsWhenQuestionHasExplanation() = runTest {
+        val viewModel = createViewModel(
+            questionCount = 6,
+            answerRevealDelayMs = 5_000L,
+            explanationSv = "Fakta om svaret."
+        )
+        viewModel.startGame(listOf("Anna"))
+        viewModel.submitAnswer("A")
+
+        advanceTimeBy(6_999L)
+        assertEquals(AnswerFeedback.CORRECT, viewModel.uiState.value.answerFeedback)
+        assertEquals("Fråga 1", viewModel.uiState.value.currentQuestion?.textSv)
+        advanceTimeBy(1L)
+        advanceUntilIdle()
+        assertNull(viewModel.uiState.value.answerFeedback)
+        assertEquals("Fråga 2", viewModel.uiState.value.currentQuestion?.textSv)
+        viewModel.restartGame()
+    }
+
+    @Test
+    fun revealInProgressWithExplanation_keepsLongerRevealAfterRestore() = runTest {
+        val store = InMemorySavedGameStore()
+        val first = createViewModel(
+            questionCount = 6,
+            answerRevealDelayMs = 5_000L,
+            explanationSv = "Fakta om svaret.",
+            savedGameStore = store
+        )
+        first.startGame(listOf("Anna"))
+        first.submitAnswer("A")
+        advanceTimeBy(1_000L)
+        runCurrent()
+        first.pauseGame()
+
+        val restored = createViewModel(
+            questionCount = 6,
+            answerRevealDelayMs = 5_000L,
+            explanationSv = "Fakta om svaret.",
+            savedGameStore = store
+        )
+        restored.resumeGame()
+        runCurrent()
+        advanceTimeBy(5_999L)
+        runCurrent()
+        assertEquals(AnswerFeedback.CORRECT, restored.uiState.value.answerFeedback)
+        assertEquals("Fråga 1", restored.uiState.value.currentQuestion?.textSv)
+        advanceTimeBy(1L)
+        runCurrent()
+        assertEquals("Fråga 2", restored.uiState.value.currentQuestion?.textSv)
+        restored.restartGame()
+    }
+
+    @Test
     fun questionOutcomes_recordCorrectAndWrongAnswersForReview() = runTest {
-        val viewModel = createViewModel(questionCount = 6, answerRevealDelayMs = 0L)
+        val viewModel = createViewModel(
+            questionCount = 6,
+            answerRevealDelayMs = 0L,
+            explanationSv = "Fakta om svaret."
+        )
         viewModel.startGame(listOf("Anna", "Bengt"), maxRounds = 3)
 
         viewModel.submitAnswer("A")
@@ -717,6 +774,7 @@ class GameViewModelTest {
         assertEquals("Alternativ A", first.selectedAnswerText)
         assertEquals("A", first.correctOptionId)
         assertEquals("Alternativ A", first.correctAnswerText)
+        assertEquals("Fakta om svaret.", first.explanationText)
         assertFalse(first.isTimeout)
 
         val wrong = outcomes[1]
@@ -804,12 +862,13 @@ class GameViewModelTest {
     private fun createViewModel(
         questionCount: Int,
         answerRevealDelayMs: Long = 0L,
+        explanationSv: String? = null,
         gameHistoryRepository: GameHistoryRepository = FakeGameHistoryRepository(),
         turnIntroDelayMs: Long = 0L,
         clockMs: () -> Long = { 0L },
         savedGameStore: SavedGameStore = InMemorySavedGameStore()
     ): GameViewModel {
-        val repository = FakeQuestionRepository(questionCount)
+        val repository = FakeQuestionRepository(questionCount, explanationSv)
         return GameViewModel(
             startGameUseCase = StartGameUseCase(),
             getNextQuestionUseCase = GetNextQuestionUseCase(repository),
@@ -825,7 +884,10 @@ class GameViewModelTest {
         )
     }
 
-    private class FakeQuestionRepository(questionCount: Int) : QuestionRepository {
+    private class FakeQuestionRepository(
+        questionCount: Int,
+        explanationSv: String? = null
+    ) : QuestionRepository {
         var completedGames = 0
         private val questions = (1..questionCount).map { index ->
             Question(
@@ -839,7 +901,8 @@ class GameViewModelTest {
                 ),
                 correctOptionId = "A",
                 category = "Test",
-                difficulty = Difficulty.EASY
+                difficulty = Difficulty.EASY,
+                explanationSv = explanationSv
             )
         }
 

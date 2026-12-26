@@ -30,7 +30,8 @@ class SavedGameSerializationTest {
             ),
             correctOptionId = "A",
             category = "Geografi",
-            difficulty = Difficulty.EASY
+            difficulty = Difficulty.EASY,
+            explanationSv = "Stockholm är Sveriges huvudstad sedan 1634."
         )
         val game = SavedGame(
             session = session,
@@ -66,7 +67,8 @@ class SavedGameSerializationTest {
                         correctOptionId = "A",
                         correctAnswerText = "Stockholm",
                         isCorrect = true,
-                        isTimeout = false
+                        isTimeout = false,
+                        explanationText = "Stockholm är Sveriges huvudstad sedan 1634."
                     )
                 )
             )
@@ -114,5 +116,6 @@ class SavedGameSerializationTest {
 
         assertEquals(null, restored.themeId)
         assertEquals(null, restored.stats)
+        assertEquals(null, restored.currentQuestion.explanationSv)
     }
 }

@@ -63,6 +63,7 @@
     <string name="gameplay_feedback_wrong">Fel svar</string>
     <string name="gameplay_feedback_timeout">Tiden är slut</string>
     <string name="gameplay_correct_answer">Rätt svar: %1$s</string>
+    <string name="gameplay_explanation_prefix">Visste du att?</string>
     <string name="gameplay_empty_state">Ingen aktiv omgång</string>
 
     <string name="results_title">Resultat</string>
@@ -83,6 +84,7 @@
     <string name="results_review_your_answer">Ditt svar: %1$s</string>
     <string name="results_review_timeout">Inget svar (tiden tog slut)</string>
     <string name="results_review_correct_answer">Rätt svar: %1$s</string>
+    <string name="results_review_explanation">Visste du att? %1$s</string>
 
     <string name="history_title">Spelhistorik</string>
     <string name="history_back">Tillbaka</string>

@@ -25,7 +25,8 @@ data class Question(
     val options: List<AnswerOption>,
     val correctOptionId: String,
     val category: String,
-    val difficulty: Difficulty
+    val difficulty: Difficulty,
+    val explanationSv: String? = null
 ) {
     init {
         require(options.size == 4) { "Each question must have exactly 4 options." }

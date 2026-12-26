@@ -768,6 +768,14 @@ private fun MillionaireTvRoot() {
                     answerLocked = uiState.answerLocked,
                     revealContinueLabel = if (uiState.answerLocked) {
                         stringResource(id = R.string.gameplay_continue_next)
+                    } else null,
+                    explanationPrefixLabel = if (
+                        uiState.answerFeedback != null && !activeQuestion.explanationSv.isNullOrBlank()
+                    ) {
+                        stringResource(id = R.string.gameplay_explanation_prefix)
+                    } else null,
+                    explanationLabel = if (uiState.answerFeedback != null) {
+                        activeQuestion.explanationSv
                     } else null
                 )
 
@@ -918,7 +926,10 @@ private fun MillionaireTvRoot() {
                                 correctAnswerLabel = stringResource(
                                     id = R.string.results_review_correct_answer,
                                     outcome.correctAnswerText
-                                )
+                                ),
+                                explanationLabel = outcome.explanationText?.takeIf { it.isNotBlank() }?.let { explanation ->
+                                    stringResource(id = R.string.results_review_explanation, explanation)
+                                }
                             )
                         }
                     )

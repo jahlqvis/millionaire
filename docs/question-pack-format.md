@@ -35,7 +35,8 @@ Use UTF-8 JSON in this format:
         { "id": "C", "textSv": "Malmö" },
         { "id": "D", "textSv": "Uppsala" }
       ],
-      "correctOptionId": "A"
+      "correctOptionId": "A",
+      "explanationSv": "Stockholm har varit Sveriges huvudstad sedan 1634 och är landets största stad."
     }
   ]
 }
@@ -44,6 +45,7 @@ Use UTF-8 JSON in this format:
 - Keep IDs stable and unique within the pack; do not reuse an ID for a different question in the same pack.
 - All text must be nonempty and Swedish. Difficulty must be `EASY`, `MEDIUM` or `HARD`.
 - Each question must have exactly four distinct answers with IDs `A`, `B`, `C`, `D`, and `correctOptionId` must refer to one of them.
+- Include a reviewed `explanationSv`: one or two factual Swedish sentences shown after the reveal with the prefix **“Visste du att?”**. The strict audit requires an explanation for every bundled question, 20–160 characters, single-line, ending with `.`, `!` or `?`, with no duplicate explanation text. The parser accepts packs without the field for backward compatibility, but bundled packs must satisfy the strict audit.
 - Duplicate IDs, question text and answer text are rejected case-insensitively. The validation also rejects invalid versions, missing fields and malformed choices.
 - Validation cannot determine factual accuracy, family suitability or copyright status: review those separately before adding content.
 

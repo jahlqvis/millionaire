@@ -35,6 +35,31 @@ class QuestionPackParserTest {
     }
 
     @Test
+    fun parse_readsOptionalExplanationAndRejectsInvalidOnes() {
+        val withoutExplanation = QuestionPackParser.parse(pack(question)).single()
+        assertEquals(null, withoutExplanation.explanationSv)
+
+        val withExplanation = question.replace(
+            "\"correctOptionId\":\"B\"",
+            "\"correctOptionId\":\"B\",\"explanationSv\":\"  Rätt svar är två.  \""
+        )
+        assertEquals("Rätt svar är två.", QuestionPackParser.parse(pack(withExplanation)).single().explanationSv)
+
+        val invalid = listOf(
+            question.replace("\"correctOptionId\":\"B\"", "\"correctOptionId\":\"B\",\"explanationSv\":\"   \""),
+            question.replace("\"correctOptionId\":\"B\"", "\"correctOptionId\":\"B\",\"explanationSv\":123"),
+            question.replace(
+                "\"correctOptionId\":\"B\"",
+                "\"correctOptionId\":\"B\",\"explanationSv\":\"${"x".repeat(241)}\""
+            ),
+            question.replace("\"correctOptionId\":\"B\"", "\"correctOptionId\":\"B\",\"explanationSv\":\"Rad ett\\nRad två\"")
+        )
+        invalid.forEach { input ->
+            assertThrows(IllegalArgumentException::class.java) { QuestionPackParser.parse(pack(input)) }
+        }
+    }
+
+    @Test
     fun parse_rejectsMissingInvalidAndDuplicateFields() {
         val invalid = listOf(
             question.replace("\"category\":\"Test\",", ""),

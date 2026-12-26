@@ -117,7 +117,9 @@ data class GameplayUiState(
     val correctAnswerLabel: String?,
     val isAnswerCorrect: Boolean?,
     val answerLocked: Boolean,
-    val revealContinueLabel: String? = null
+    val revealContinueLabel: String? = null,
+    val explanationPrefixLabel: String? = null,
+    val explanationLabel: String? = null
 )
 
 @Composable
@@ -347,6 +349,8 @@ fun GameplayScreen(
                         isCorrect = state.isAnswerCorrect == true,
                         continueLabel = state.revealContinueLabel,
                         onContinue = onAdvanceReveal,
+                        explanationPrefixLabel = state.explanationPrefixLabel,
+                        explanationLabel = state.explanationLabel,
                         continueModifier = Modifier.focusRequester(revealFocusRequester)
                     )
                 }
@@ -463,6 +467,8 @@ private fun FeedbackBanner(
     isCorrect: Boolean,
     continueLabel: String?,
     onContinue: () -> Unit,
+    explanationPrefixLabel: String?,
+    explanationLabel: String?,
     continueModifier: Modifier = Modifier
 ) {
     var shown by remember { mutableStateOf(false) }
@@ -486,36 +492,64 @@ private fun FeedbackBanner(
             }
             .border(2.dp, color, shape)
     ) {
-        Row(
+        Column(
             modifier = Modifier
                 .fillMaxWidth()
                 .padding(horizontal = 16.dp, vertical = 6.dp),
-            horizontalArrangement = Arrangement.spacedBy(12.dp),
-            verticalAlignment = Alignment.CenterVertically
+            verticalArrangement = Arrangement.spacedBy(2.dp)
         ) {
-            Text(
-                text = feedback,
-                color = color,
-                fontSize = 24.sp,
-                fontWeight = FontWeight.Bold
-            )
-            if (correctAnswerLabel != null) {
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.spacedBy(12.dp),
+                verticalAlignment = Alignment.CenterVertically
+            ) {
                 Text(
-                    text = correctAnswerLabel,
-                    color = TvTheme.TextPrimary,
-                    fontSize = 19.sp,
-                    maxLines = 1,
-                    modifier = Modifier.weight(1f)
+                    text = feedback,
+                    color = color,
+                    fontSize = 24.sp,
+                    fontWeight = FontWeight.Bold
                 )
-            } else {
-                Spacer(modifier = Modifier.weight(1f))
+                if (correctAnswerLabel != null) {
+                    Text(
+                        text = correctAnswerLabel,
+                        color = TvTheme.TextPrimary,
+                        fontSize = 19.sp,
+                        maxLines = 1,
+                        modifier = Modifier.weight(1f)
+                    )
+                } else {
+                    Spacer(modifier = Modifier.weight(1f))
+                }
+                if (continueLabel != null) {
+                    RevealContinueButton(
+                        label = continueLabel,
+                        onClick = onContinue,
+                        modifier = continueModifier
+                    )
+                }
             }
-            if (continueLabel != null) {
-                RevealContinueButton(
-                    label = continueLabel,
-                    onClick = onContinue,
-                    modifier = continueModifier
-                )
+            if (!explanationLabel.isNullOrBlank()) {
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                    verticalAlignment = Alignment.Top
+                ) {
+                    if (!explanationPrefixLabel.isNullOrBlank()) {
+                        Text(
+                            text = explanationPrefixLabel,
+                            color = TvTheme.Accent,
+                            fontSize = 16.sp,
+                            fontWeight = FontWeight.SemiBold
+                        )
+                    }
+                    Text(
+                        text = explanationLabel,
+                        color = TvTheme.TextPrimary,
+                        fontSize = 16.sp,
+                        maxLines = 2,
+                        modifier = Modifier.weight(1f)
+                    )
+                }
             }
         }
     }

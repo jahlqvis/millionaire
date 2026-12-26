@@ -65,6 +65,39 @@ class QuestionLibraryQualityTest {
     }
 
     @Test
+    fun library_hasReviewedExplanations() {
+        val explanations = mutableMapOf<String, String>()
+        for (question in questions) {
+            val explanation = question.explanationSv
+            assertTrue("${question.id}: explanation is missing", explanation != null)
+            explanation!!
+            assertEquals(
+                "${question.id}: irregular whitespace in explanation",
+                explanation,
+                explanation.trim().replace(Regex("\\s+"), " ")
+            )
+            assertTrue(
+                "${question.id}: explanation is too short (was ${explanation.length})",
+                explanation.length in 20..160
+            )
+            assertTrue(
+                "${question.id}: explanation is too long (was ${explanation.length})",
+                explanation.length <= 160
+            )
+            assertTrue(
+                "${question.id}: explanation must end with punctuation",
+                explanation.endsWith(".") || explanation.endsWith("!") || explanation.endsWith("?")
+            )
+            val normalized = explanation.lowercase(Locale.ROOT)
+            val existing = explanations.put(normalized, question.id)
+            assertTrue(
+                "${question.id}: duplicate explanation text (also on $existing)",
+                existing == null
+            )
+        }
+    }
+
+    @Test
     fun library_hasNoEditorialSmells() {
         for (question in questions) {
             assertTrue("${question.id}: question must end with ?", question.textSv.endsWith("?"))

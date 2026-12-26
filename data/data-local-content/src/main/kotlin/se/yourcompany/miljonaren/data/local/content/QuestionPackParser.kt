@@ -49,7 +49,8 @@ object QuestionPackParser {
         require(options.map { normalized(it.textSv) }.distinct().size == 4) { "Question $id has duplicate options" }
         val correct = obj.requiredString("correctOptionId")
         require(options.any { it.id == correct }) { "Question $id has an invalid correct option" }
-        return Question(id, text, options, correct, category, difficulty)
+        val explanation = obj.optionalString("explanationSv", id)
+        return Question(id, text, options, correct, category, difficulty, explanation)
     }
 
     private fun JsonObject.requiredString(name: String): String {
@@ -59,6 +60,24 @@ object QuestionPackParser {
         }
         return value.asString.trim()
     }
+
+    private fun JsonObject.optionalString(name: String, questionId: String): String? {
+        val value = get(name) ?: return null
+        if (value.isJsonNull) return null
+        require(value.isJsonPrimitive && value.asJsonPrimitive.isString && value.asString.isNotBlank()) {
+            "Question $questionId has an invalid field: $name"
+        }
+        val text = value.asString.trim()
+        require(text.length <= MAX_EXPLANATION_LENGTH) {
+            "Question $questionId has an explanation longer than $MAX_EXPLANATION_LENGTH characters"
+        }
+        require('\n' !in text && '\r' !in text) {
+            "Question $questionId explanation must be a single line"
+        }
+        return text
+    }
+
+    private const val MAX_EXPLANATION_LENGTH = 240
 
     private fun normalized(value: String) = value.trim().replace(Regex("\\s+"), " ").lowercase(Locale.ROOT)
 }

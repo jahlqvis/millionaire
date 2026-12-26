@@ -21,6 +21,8 @@ MIN_EASY_PER_CATEGORY = 6
 MAX_EASY_SHARE = 0.40
 MIN_HARD_SHARE = 0.20
 LETTER_SHARE_RANGE = (0.20, 0.30)
+MIN_EXPLANATION_LENGTH = 20
+MAX_EXPLANATION_LENGTH = 160
 BANNED_OPTION_PATTERNS = [
     "ovanstående",
     "samtliga",
@@ -48,11 +50,32 @@ def audit(questions):
         errors.append(f"Question IDs are not sequential q001..q{len(questions):03d}; missing {missing[:10]}")
 
     texts = collections.Counter()
+    explanations = collections.Counter()
+    explanation_count = 0
     for q in questions:
         qid = q["id"]
         text = q["textSv"]
         options = q["options"]
         texts[normalize(text)] += 1
+
+        explanation = q.get("explanationSv")
+        if not isinstance(explanation, str) or not explanation.strip():
+            errors.append(f"{qid}: missing explanationSv")
+        else:
+            explanation_count += 1
+            if explanation != explanation.strip() or "  " in explanation or "\n" in explanation or "\r" in explanation:
+                errors.append(f"{qid}: irregular whitespace in explanationSv")
+            if len(explanation) < MIN_EXPLANATION_LENGTH:
+                errors.append(
+                    f"{qid}: explanation too short ({len(explanation)} chars, min {MIN_EXPLANATION_LENGTH})"
+                )
+            if len(explanation) > MAX_EXPLANATION_LENGTH:
+                errors.append(
+                    f"{qid}: explanation too long ({len(explanation)} chars, max {MAX_EXPLANATION_LENGTH})"
+                )
+            if not explanation.endswith((".", "!", "?")):
+                errors.append(f"{qid}: explanation must end with '.', '!' or '?'")
+            explanations[normalize(explanation)] += 1
 
         if not text.strip().endswith("?"):
             errors.append(f"{qid}: question text does not end with '?'")
@@ -87,6 +110,9 @@ def audit(questions):
     for text, count in texts.items():
         if count > 1:
             errors.append(f"Duplicate question text ({count}x): {text}")
+    for explanation, count in explanations.items():
+        if count > 1:
+            errors.append(f"Duplicate explanation text ({count}x): {explanation}")
 
     by_category = collections.defaultdict(collections.Counter)
     by_letter = collections.Counter()
@@ -128,6 +154,7 @@ def audit(questions):
         "difficulty": by_difficulty,
         "letters": by_letter,
         "categories": by_category,
+        "explanation_count": explanation_count,
         "errors": errors,
         "warnings": warnings,
     }
@@ -136,6 +163,7 @@ def audit(questions):
 def print_report(report):
     total = report["total"]
     print(f"Questions: {total}")
+    print(f"Explanations: {report['explanation_count']}/{total}")
     print(
         "Difficulty: "
         + ", ".join(f"{k} {v} ({v / total:.0%})" for k, v in sorted(report["difficulty"].items()))
