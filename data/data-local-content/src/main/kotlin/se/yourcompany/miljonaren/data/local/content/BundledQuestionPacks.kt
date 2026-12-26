@@ -42,8 +42,30 @@ object BundledQuestionPacks {
         require(packs.map { it.theme.nameSv.lowercase(Locale.ROOT) }.distinct().size == packs.size) {
             "Duplicate question pack name"
         }
+        val questionOwners = mutableMapOf<String, String>()
+        val explanationOwners = mutableMapOf<String, String>()
+        for (pack in packs) {
+            for (question in pack.questions) {
+                val owner = "${pack.theme.id}:${question.id}"
+                val questionKey = normalized(question.textSv)
+                val previousQuestion = questionOwners.put(questionKey, owner)
+                require(previousQuestion == null) {
+                    "Duplicate question text across packs: $previousQuestion and $owner"
+                }
+                val explanation = question.explanationSv
+                if (!explanation.isNullOrBlank()) {
+                    val explanationKey = normalized(explanation)
+                    val previousExplanation = explanationOwners.put(explanationKey, owner)
+                    require(previousExplanation == null) {
+                        "Duplicate explanation text across packs: $previousExplanation and $owner"
+                    }
+                }
+            }
+        }
         return packs
     }
+
+    private fun normalized(value: String) = value.trim().replace(Regex("\\s+"), " ").lowercase(Locale.ROOT)
 
     private fun readBundledResource(path: String): String? =
         BundledQuestionPacks::class.java.getResourceAsStream(path)?.bufferedReader(Charsets.UTF_8)?.use { it.readText() }

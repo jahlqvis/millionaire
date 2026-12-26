@@ -141,6 +141,13 @@ class LocalQuestionRepositoryTest {
     }
 
     @Test
+    fun bundledThemes_includeGeneralAndSweden() {
+        val repository = LocalQuestionRepository()
+        assertEquals(listOf("general", "sverige"), repository.getQuestionThemes().map { it.id })
+        assertEquals(listOf("Blandat", "Sverige"), repository.getQuestionThemes().map { it.nameSv })
+    }
+
+    @Test
     fun legacyQuestionUsage_stillAppliesToDefaultPack() {
         val store = InMemoryQuestionUsageStore()
         store.save(listOf(listOf("q1")))

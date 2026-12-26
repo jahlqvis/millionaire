@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.14.0 — Themed pack: Sverige
+- Added the **Sverige** themed question pack with 150 reviewed questions (`sverige-001`–`sverige-150`) and explanations across 9 categories, with balanced difficulty (45 EASY / 68 MEDIUM / 37 HARD) and answer positions (38/38/37/37).
+- Made `tools/audit-questions.py` manifest-aware: audits all bundled packs by default (optional `--pack`), keeps the strict Blandat profile, adds themed-pack balance/category rules and cross-pack duplicate checks.
+- `BundledQuestionPacks` now rejects duplicate question and explanation text across packs; added themed-pack quality tests and manifest/theme coverage.
+- Updated README, product spec and question-pack documentation; version 0.14.0 (versionCode 14).
+
 ## 0.13.0 — Explanations after reveal
 - Added reviewed Swedish `explanationSv` to all 600 questions (20–160 characters), shown after the answer reveal with a **“Visste du att?”** label and kept within a two-line banner.
 - Reveal timing is now 7 seconds when a question has an explanation and 5 seconds otherwise; **Fortsätt** still skips immediately, and pause/restore preserves the correct duration.

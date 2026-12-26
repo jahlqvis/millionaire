@@ -1,6 +1,6 @@
 # Product Specification: Miljonaren TV
 
-This document captures the agreed product vision and requirements. As of 0.13.0 the core first-release scope below is implemented, with 600 reviewed questions (each with an explanation) in the default **Blandat** pack; additional themed packs remain a future content extension.
+This document captures the agreed product vision and requirements. As of 0.14.0 the core first-release scope below is implemented, with 600 reviewed questions (each with an explanation) in the default **Blandat** pack and a **Sverige** themed pack with 150 reviewed questions.
 
 ## Vision and audience
 
@@ -11,7 +11,7 @@ Miljonaren TV is a Swedish, family-friendly party quiz for friends and family pl
 - Support 1–4 players, including solo play. Players share the TV remote and take individual turns.
 - At setup, the host chooses 3, 5 or 10 rounds; default to 5. Each player gets one question per round and the same number of turns.
 - At setup, the host can shuffle the player turn order; the order is saved with the remembered setup.
-- At setup, the host chooses one bundled question theme for the whole game. The existing mixed questions are the default theme.
+- At setup, the host chooses one bundled question theme for the whole game. **Blandat** (the mixed questions) is the default theme; **Sverige** is available as a themed pack.
 - A standard game should target 10–15 minutes. Longer configurations, especially 10 rounds, may take longer.
 - Award one point for a correct answer and no points for an incorrect answer or timeout. Do not penalize mistakes.
 - After an answer or timeout, show the correct answer and the outcome for 5 seconds, or 7 seconds when the question has an explanation, then advance automatically. The host/player can advance immediately with **Fortsätt**.
@@ -58,6 +58,8 @@ Audience and friend suggestions should each be correct approximately 80% of the 
 - Avoid reusing questions within a game when possible. Across games, avoid questions from the last 10 completed games when possible.
 - If fresh questions run out, including during tie-breakers, reuse eligible questions from the hardest difficulty first, preferring the least recently used within that difficulty. Continue to balance difficulty between players where possible.
 - Bundle 600 reviewed questions for the initial library, distributed across categories and difficulty levels (delivered in 0.9.0: 176 EASY / 265 MEDIUM / 159 HARD, every category ≥10 HARD, balanced answer positions). A four-player, 10-round game requires 40 questions; up to three tie-breaker rounds can add 12. Eleven maximum-length games could therefore use up to 572 questions, although the distribution of difficulties may still require reuse.
+- Deliver the **Sverige** themed pack with 150 reviewed questions across 9 categories (delivered in 0.14.0: 45 EASY / 68 MEDIUM / 37 HARD, balanced answer positions, explanations, and no duplicate question or explanation text across packs).
+- The audit and quality tests cover every bundled pack, including per-pack difficulty/category/answer balance and cross-pack duplicate checks.
 - Every bundled question includes a reviewed, concise Swedish explanation (`explanationSv`, 20–160 characters), shown after the reveal with a **“Visste du att?”** prefix. Explanations are also shown in the missed-question review.
 - Players can flag a question from the paused menu; flagged question IDs and texts are stored locally and listed in Settings for later review (implemented in 0.9.0).
 - Questions will be created and reviewed in a separate AI session, then added to the project as JSON files and bundled into app builds. Use a JSON format with stable question IDs, category, difficulty, question text, four answers, the correct answer and an explanation. Validate imports for missing fields and duplicate questions or IDs within a pack. Recent-use tracking distinguishes questions from different themes.

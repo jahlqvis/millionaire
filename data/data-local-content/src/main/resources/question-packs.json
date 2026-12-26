@@ -1,6 +1,7 @@
 {
   "version": 1,
   "packs": [
-    { "id": "general", "nameSv": "Blandat", "resource": "/questions.json" }
+    {"id":"general","nameSv":"Blandat","resource":"/questions.json"},
+    {"id":"sverige","nameSv":"Sverige","resource":"/question-packs/sverige.json"}
   ]
 }

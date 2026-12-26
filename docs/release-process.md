@@ -5,8 +5,8 @@
 Version information lives in `app-tv/build.gradle.kts`:
 
 ```kotlin
-versionCode = 13
-versionName = "0.13.0"
+versionCode = 14
+versionName = "0.14.0"
 ```
 
 Increment `versionCode` by 1 and bump `versionName` for every release, update `CHANGELOG.md`, and commit the change with the release work.

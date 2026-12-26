@@ -12,7 +12,7 @@ Miljonaren TV is a Swedish, family-friendly local multiplayer quiz game for Andr
 - **Lifelines** — once per player per game: 50/50, Ask the audience, Phone a friend (about 80 % accurate, limited to remaining answers after 50/50).
 - **Tie-breakers** — tied leaders enter elimination rounds (up to three) with harder questions.
 - **Pause & resume** — Back pauses to the menu, which shows the paused theme, round and scores; the saved game survives app restarts/process death, and **Avsluta spel** discards it with confirmation.
-- **600 reviewed Swedish questions** (`q001`–`q600`) across 15 categories, each with a short **“Visste du att?”** explanation shown after the reveal; balanced difficulty, category variety and no-repeat tracking across recent games.
+- **Two bundled themes:** **Blandat** with 600 reviewed Swedish questions (`q001`–`q600`) across 15 categories and a **Sverige** themed pack with 150 questions across 9 categories (`sverige-001`–`sverige-150`), each with a short **“Visste du att?”** explanation shown after the reveal; balanced difficulty, category variety and no-repeat tracking across recent games.
 - **Flag a question** from the paused menu; flagged questions are listed in Settings for batch review.
 - **Results & history** — stats (longest streak, fastest answer), a missed-question review grouped by player (including explanations), rematch with same setup, configurable history retention and history browsing.
 - **Audio** — original sound effects and background music (separate toggles); ducking during lifelines/reveal, menu/gameplay/tie-break music.
@@ -104,10 +104,11 @@ Instrumented tests (`app-tv/src/androidTest`, `data/data-local-db/src/androidTes
 
 ## Question library
 
-- `data/data-local-content/src/main/resources/questions.json` contains 600 questions (`q001`–`q600`) across 15 categories (176 EASY / 265 MEDIUM / 159 HARD). Every category has at least 10 HARD questions, and correct-answer positions are exactly balanced 150/150/150/150.
+- **Blandat:** `data/data-local-content/src/main/resources/questions.json` contains 600 questions (`q001`–`q600`) across 15 categories (176 EASY / 265 MEDIUM / 159 HARD). Every category has at least 10 HARD questions, and correct-answer positions are exactly balanced 150/150/150/150.
+- **Sverige:** `data/data-local-content/src/main/resources/question-packs/sverige.json` contains 150 questions (`sverige-001`–`sverige-150`) across 9 categories (45 EASY / 68 MEDIUM / 37 HARD), with balanced answer positions and no duplicate question or explanation text across packs.
 - Every question includes a reviewed `explanationSv` (20–160 characters) validated by the strict audit and quality tests.
 - Format and how to add themed packs: `docs/question-pack-format.md`.
-- Auditing: `python3 tools/audit-questions.py --strict`; content rules are enforced by `QuestionLibraryQualityTest` and `QuestionPackParserTest`.
+- Auditing: `python3 tools/audit-questions.py --strict` audits all packs (or use `--pack sverige`); content rules are enforced by `QuestionLibraryQualityTest`, `ThemedQuestionPackQualityTest`, `BundledQuestionPacksTest` and `QuestionPackParserTest`.
 - Flagging during play: pause with Back → **Rapportera frågan**; review/clear the list in **Inställningar → Markerade frågor**.
 - Generated assets: `python3 tools/generate-tv-assets.py` (icon/banner), `node tools/generate-sounds.mjs` (SFX/music).
 
