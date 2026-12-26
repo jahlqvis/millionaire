@@ -19,6 +19,7 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalLifecycleOwner
 import androidx.compose.ui.res.stringResource
@@ -32,6 +33,7 @@ import kotlinx.coroutines.flow.collectLatest
 import se.yourcompany.miljonaren.core.audio.GameMusicTrack
 import se.yourcompany.miljonaren.core.audio.MediaPlayerGameMusicPlayer
 import se.yourcompany.miljonaren.core.audio.SoundPoolGameAudioPlayer
+import se.yourcompany.miljonaren.core.ui.focusOnAppear
 import se.yourcompany.miljonaren.domain.model.Difficulty
 import se.yourcompany.miljonaren.domain.model.FlaggedQuestion
 import se.yourcompany.miljonaren.domain.model.LifelineType
@@ -90,17 +92,6 @@ private fun MillionaireTvRoot() {
     var appStarted by remember {
         mutableStateOf(lifecycleOwner.lifecycle.currentState.isAtLeast(Lifecycle.State.STARTED))
     }
-    DisposableEffect(lifecycleOwner) {
-        val observer = LifecycleEventObserver { _, event ->
-            when (event) {
-                Lifecycle.Event.ON_START, Lifecycle.Event.ON_RESUME -> appStarted = true
-                Lifecycle.Event.ON_STOP -> appStarted = false
-                else -> Unit
-            }
-        }
-        lifecycleOwner.lifecycle.addObserver(observer)
-        onDispose { lifecycleOwner.lifecycle.removeObserver(observer) }
-    }
     val gameViewModelFactory = remember(context) {
         GameViewModelFactory(context.applicationContext)
     }
@@ -122,6 +113,20 @@ private fun MillionaireTvRoot() {
     val uiState by gameViewModel.uiState.collectAsState()
     val historyState by historyViewModel.state.collectAsState()
     val settingsState by settingsViewModel.state.collectAsState()
+    DisposableEffect(lifecycleOwner) {
+        val observer = LifecycleEventObserver { _, event ->
+            when (event) {
+                Lifecycle.Event.ON_START, Lifecycle.Event.ON_RESUME -> appStarted = true
+                Lifecycle.Event.ON_STOP -> {
+                    appStarted = false
+                    gameViewModel.onAppBackgrounded()
+                }
+                else -> Unit
+            }
+        }
+        lifecycleOwner.lifecycle.addObserver(observer)
+        onDispose { lifecycleOwner.lifecycle.removeObserver(observer) }
+    }
     val soundEnabled by rememberUpdatedState(settingsState.soundEnabled)
     val shouldPlayMusic = settingsState.musicEnabled && appStarted && uiState.result == null
     val musicTrack = if (uiState.session?.tieBreak != null) {
@@ -279,7 +284,10 @@ private fun MillionaireTvRoot() {
                 }) { Text(stringResource(id = R.string.home_discard_confirm)) }
             },
             dismissButton = {
-                TextButton(onClick = { showDiscardConfirmation = false }) {
+                TextButton(
+                    onClick = { showDiscardConfirmation = false },
+                    modifier = Modifier.focusOnAppear()
+                ) {
                     Text(stringResource(id = R.string.home_discard_cancel))
                 }
             }
@@ -298,7 +306,10 @@ private fun MillionaireTvRoot() {
                 }) { Text(stringResource(id = R.string.settings_clear_confirm)) }
             },
             dismissButton = {
-                TextButton(onClick = { showClearHistoryConfirmation = false }) {
+                TextButton(
+                    onClick = { showClearHistoryConfirmation = false },
+                    modifier = Modifier.focusOnAppear()
+                ) {
                     Text(stringResource(id = R.string.home_discard_cancel))
                 }
             }
@@ -317,7 +328,10 @@ private fun MillionaireTvRoot() {
                 }) { Text(stringResource(id = R.string.settings_clear_flagged_confirm)) }
             },
             dismissButton = {
-                TextButton(onClick = { showClearFlaggedConfirmation = false }) {
+                TextButton(
+                    onClick = { showClearFlaggedConfirmation = false },
+                    modifier = Modifier.focusOnAppear()
+                ) {
                     Text(stringResource(id = R.string.home_discard_cancel))
                 }
             }
@@ -435,6 +449,7 @@ private fun MillionaireTvRoot() {
                 backLabel = stringResource(id = R.string.history_back),
                 loadingLabel = stringResource(id = R.string.history_loading),
                 emptyLabel = stringResource(id = R.string.history_empty_state),
+                errorLabel = if (historyState.hasError) stringResource(id = R.string.history_error) else null,
                 isLoading = historyState.isLoading,
                 games = historyState.games.map { game ->
                     val winnerName = game.winnerName
@@ -634,7 +649,13 @@ private fun MillionaireTvRoot() {
                             isActive = player.id == activeSession.activePlayer.id,
                             colorIndex = index,
                             score = player.score,
-                            isEliminated = eliminated
+                            isEliminated = eliminated,
+                            stateDescription = when {
+                                eliminated -> stringResource(id = R.string.gameplay_player_state_eliminated)
+                                player.id == activeSession.activePlayer.id ->
+                                    stringResource(id = R.string.gameplay_player_state_active)
+                                else -> null
+                            }
                         )
                     },
                     fiftyFiftyLabel = stringResource(id = R.string.gameplay_lifeline_fifty_fifty),
@@ -681,6 +702,16 @@ private fun MillionaireTvRoot() {
                             option.id == uiState.selectedOptionId -> GameplayOptionState.WRONG
                             else -> GameplayOptionState.DIMMED
                         }
+                        val optionStateDescription = when {
+                            !visibleByLifeline -> stringResource(id = R.string.gameplay_option_state_hidden)
+                            optionState == GameplayOptionState.CORRECT ->
+                                stringResource(id = R.string.gameplay_option_state_correct)
+                            optionState == GameplayOptionState.WRONG ->
+                                stringResource(id = R.string.gameplay_option_state_wrong)
+                            optionState == GameplayOptionState.DIMMED ->
+                                stringResource(id = R.string.gameplay_option_state_dimmed)
+                            else -> null
+                        }
                         GameplayOptionUiState(
                             id = option.id,
                             displayText = stringResource(
@@ -689,7 +720,8 @@ private fun MillionaireTvRoot() {
                                 option.textSv
                             ),
                             isEnabled = visibleByLifeline,
-                            state = optionState
+                            state = optionState,
+                            stateDescription = optionStateDescription
                         )
                     },
                     answerFeedback = answerFeedback,
@@ -724,6 +756,15 @@ private fun MillionaireTvRoot() {
         }
 
         composable(AppRoutes.RESULTS) {
+            val navigateHomeFromResults: () -> Unit = {
+                gameViewModel.restartGame()
+                resetPlayerSetupForm()
+                navController.navigate(AppRoutes.HOME) {
+                    popUpTo(AppRoutes.HOME) { inclusive = false }
+                    launchSingleTop = true
+                }
+            }
+            BackHandler(onBack = navigateHomeFromResults)
             val gameResult = uiState.result
             if (gameResult == null) {
                 Text(text = stringResource(id = R.string.results_empty_state))
@@ -802,14 +843,7 @@ private fun MillionaireTvRoot() {
                             }
                         }
                     },
-                    onRestart = {
-                        gameViewModel.restartGame()
-                        resetPlayerSetupForm()
-                        navController.navigate(AppRoutes.HOME) {
-                            popUpTo(AppRoutes.HOME) { inclusive = false }
-                            launchSingleTop = true
-                        }
-                    }
+                    onRestart = { navigateHomeFromResults() }
                 )
             }
         }

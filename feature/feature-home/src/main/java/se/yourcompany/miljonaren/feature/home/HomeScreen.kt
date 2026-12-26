@@ -8,9 +8,13 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.semantics.LiveRegionMode
+import androidx.compose.ui.semantics.liveRegion
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import se.yourcompany.miljonaren.core.ui.focusOnAppear
 import se.yourcompany.miljonaren.core.ui.TvPrimaryButton
 import se.yourcompany.miljonaren.core.ui.TvScreenScaffold
 import se.yourcompany.miljonaren.core.ui.TvSecondaryButton
@@ -57,7 +61,11 @@ fun HomeScreen(
                 )
             }
             state.resumeActionLabel?.let { label ->
-                TvPrimaryButton(label = label, onClick = onResumeGame, modifier = Modifier.fillMaxWidth())
+                TvPrimaryButton(
+                    label = label,
+                    onClick = onResumeGame,
+                    modifier = Modifier.fillMaxWidth().focusOnAppear(key = label)
+                )
             }
             state.reportActionLabel?.let { label ->
                 TvSecondaryButton(label = label, onClick = onReportQuestion, modifier = Modifier.fillMaxWidth())
@@ -67,13 +75,15 @@ fun HomeScreen(
                     text = message,
                     color = TvTheme.Accent,
                     fontSize = 18.sp,
-                    fontWeight = FontWeight.Medium
+                    fontWeight = FontWeight.Medium,
+                    modifier = Modifier.semantics { liveRegion = LiveRegionMode.Polite }
                 )
             }
             TvPrimaryButton(
                 label = state.primaryActionLabel,
                 onClick = onStartGame,
                 modifier = Modifier.fillMaxWidth()
+                    .focusOnAppear(enabled = state.resumeActionLabel == null)
             )
             TvSecondaryButton(
                 label = state.historyActionLabel,

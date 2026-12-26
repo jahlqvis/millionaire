@@ -47,6 +47,12 @@
     <string name="difficulty_medium">Medel</string>
     <string name="difficulty_hard">Svår</string>
     <string name="gameplay_option">%1$s: %2$s</string>
+    <string name="gameplay_option_state_correct">Rätt svar</string>
+    <string name="gameplay_option_state_wrong">Fel svar</string>
+    <string name="gameplay_option_state_dimmed">Felaktigt alternativ</string>
+    <string name="gameplay_option_state_hidden">Borttaget av 50/50</string>
+    <string name="gameplay_player_state_active">Aktiv spelare</string>
+    <string name="gameplay_player_state_eliminated">Ute</string>
     <string name="gameplay_lifeline_fifty_fifty">50/50</string>
     <string name="gameplay_lifeline_audience">Fråga publiken</string>
     <string name="gameplay_lifeline_friend">Ring en vän</string>
@@ -72,6 +78,7 @@
     <string name="history_back">Tillbaka</string>
     <string name="history_loading">Laddar historik...</string>
     <string name="history_empty_state">Inga tidigare spel hittades</string>
+    <string name="history_error">Kunde inte läsa historiken. Försök igen.</string>
     <string name="history_tie">Delad seger</string>
     <string name="history_tie_named">Delad seger: %1$s</string>
     <string name="history_winner">Vinnare: %1$s</string>

@@ -25,6 +25,7 @@ import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import se.yourcompany.miljonaren.core.ui.focusOnAppear
 import se.yourcompany.miljonaren.core.ui.TvPrimaryButton
 import se.yourcompany.miljonaren.core.ui.TvScreenScaffold
 import se.yourcompany.miljonaren.core.ui.TvSecondaryButton
@@ -105,6 +106,7 @@ fun PlayerSetupScreen(
                                 selected = chip.isSelected,
                                 enabled = chip.isEnabled,
                                 modifier = Modifier.weight(1f)
+                                    .focusOnAppear(enabled = chip == state.knownPlayers.first())
                             )
                         }
                         repeat(3 - chips.size) {
@@ -160,6 +162,7 @@ fun PlayerSetupScreen(
                 onClick = onAddPlayer,
                 enabled = state.playerCount < 4,
                 modifier = Modifier.fillMaxWidth()
+                    .focusOnAppear(enabled = state.knownPlayers.isEmpty())
             )
 
             Text(text = state.themeLabel, color = TvTheme.TextPrimary, fontSize = 22.sp)

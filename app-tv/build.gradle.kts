@@ -13,8 +13,8 @@ android {
         applicationId = "se.yourcompany.miljonaren.tv"
         minSdk = 24
         targetSdk = 35
-        versionCode = 9
-        versionName = "0.9.0"
+        versionCode = 10
+        versionName = "0.10.0"
 
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
     }
@@ -71,6 +71,7 @@ dependencies {
     implementation(libs.androidx.compose.material3)
     implementation(libs.androidx.tv.material)
     implementation(libs.androidx.navigation.compose)
+    implementation(libs.gson)
     implementation(libs.hilt.android)
     kapt(libs.hilt.compiler)
 

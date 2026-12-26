@@ -19,9 +19,13 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.semantics.LiveRegionMode
+import androidx.compose.ui.semantics.liveRegion
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import se.yourcompany.miljonaren.core.ui.focusOnAppear
 import se.yourcompany.miljonaren.core.ui.TvPrimaryButton
 import se.yourcompany.miljonaren.core.ui.TvScreenScaffold
 import se.yourcompany.miljonaren.core.ui.TvSecondaryButton
@@ -76,6 +80,9 @@ fun ResultsScreen(
                 shape = bannerShape,
                 modifier = Modifier
                     .fillMaxWidth()
+                    .semantics(mergeDescendants = true) {
+                        liveRegion = LiveRegionMode.Polite
+                    }
                     .graphicsLayer {
                         scaleX = bannerScale
                         scaleY = bannerScale
@@ -149,7 +156,7 @@ fun ResultsScreen(
                 TvPrimaryButton(
                     label = state.rematchLabel,
                     onClick = onRematch,
-                    modifier = Modifier.weight(1f)
+                    modifier = Modifier.weight(1f).focusOnAppear()
                 )
                 TvSecondaryButton(
                     label = state.restartLabel,

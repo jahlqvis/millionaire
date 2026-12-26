@@ -567,12 +567,129 @@ class GameViewModelTest {
         assertNull(state.result)
     }
 
+    @Test
+    fun pausedGame_isSavedAndRestoredAcrossViewModelRecreation() = runTest {
+        val store = InMemorySavedGameStore()
+        val first = createViewModel(
+            questionCount = 6,
+            answerRevealDelayMs = 5_000L,
+            savedGameStore = store
+        )
+        first.startGame(listOf("Anna", "Bengt"), maxRounds = 3, timerEnabled = true)
+        runCurrent()
+        advanceTimeBy(2_000L)
+        runCurrent()
+        assertEquals(28_000L, first.uiState.value.remainingTimerMs)
+        first.pauseGame()
+        assertNotNull(store.load())
+
+        val restored = createViewModel(
+            questionCount = 6,
+            answerRevealDelayMs = 5_000L,
+            savedGameStore = store
+        )
+        val state = restored.uiState.value
+        assertTrue(state.isPaused)
+        assertEquals("Fråga 1", state.currentQuestion?.textSv)
+        assertEquals(28_000L, state.remainingTimerMs)
+        assertEquals(3, state.session?.maxRounds)
+        assertEquals(listOf("Anna", "Bengt"), state.session?.players?.map { it.name })
+        assertNull(state.result)
+
+        restored.resumeGame()
+        runCurrent()
+        assertFalse(restored.uiState.value.isPaused)
+        advanceTimeBy(1_000L)
+        runCurrent()
+        assertEquals(27_000L, restored.uiState.value.remainingTimerMs)
+        restored.restartGame()
+    }
+
+    @Test
+    fun revealInProgress_isSavedAndContinuedAfterRestore() = runTest {
+        val store = InMemorySavedGameStore()
+        val first = createViewModel(
+            questionCount = 6,
+            answerRevealDelayMs = 5_000L,
+            savedGameStore = store
+        )
+        first.startGame(listOf("Anna"))
+        first.submitAnswer("A")
+        advanceTimeBy(1_000L)
+        runCurrent()
+        assertTrue(first.uiState.value.answerLocked)
+        first.onAppBackgrounded()
+
+        val restored = createViewModel(
+            questionCount = 6,
+            answerRevealDelayMs = 5_000L,
+            savedGameStore = store
+        )
+        val restoredState = restored.uiState.value
+        assertTrue(restoredState.isPaused)
+        assertTrue(restoredState.answerLocked)
+        assertEquals(AnswerFeedback.CORRECT, restoredState.answerFeedback)
+        assertEquals("A", restoredState.selectedOptionId)
+        assertEquals(1, restoredState.session?.players?.first()?.score)
+        assertEquals("Fråga 1", restoredState.currentQuestion?.textSv)
+
+        restored.resumeGame()
+        runCurrent()
+        advanceTimeBy(4_001L)
+        runCurrent()
+        assertEquals("Fråga 2", restored.uiState.value.currentQuestion?.textSv)
+        assertNull(restored.uiState.value.answerFeedback)
+        restored.restartGame()
+    }
+
+    @Test
+    fun finishedGame_clearsSavedSnapshot() = runTest {
+        val store = InMemorySavedGameStore()
+        val viewModel = createViewModel(
+            questionCount = 1,
+            answerRevealDelayMs = 0L,
+            savedGameStore = store
+        )
+        viewModel.startGame(listOf("Anna"), maxRounds = 3)
+        assertNotNull(store.load())
+        viewModel.submitAnswer("A")
+        advanceUntilIdle()
+        assertNotNull(viewModel.uiState.value.result)
+        assertNull(store.load())
+    }
+
+    @Test
+    fun invalidSnapshot_isDiscardedAndCleared() = runTest {
+        val invalid = SavedGame(
+            session = StartGameUseCase()(listOf("Anna")).copy(currentQuestionId = "other"),
+            currentQuestion = Question(
+                id = "q1",
+                textSv = "Fråga 1",
+                options = listOf("A", "B", "C", "D").map { AnswerOption(it, "Alt $it") },
+                correctOptionId = "A",
+                category = "Test",
+                difficulty = Difficulty.EASY
+            )
+        )
+        var cleared = false
+        val store = object : SavedGameStore {
+            var current: SavedGame? = invalid
+            override fun load(): SavedGame? = current
+            override fun save(game: SavedGame) { current = game }
+            override fun clear() { current = null; cleared = true }
+        }
+        val viewModel = createViewModel(questionCount = 6, savedGameStore = store)
+        assertNull(viewModel.uiState.value.session)
+        assertTrue(cleared)
+    }
+
     private fun createViewModel(
         questionCount: Int,
         answerRevealDelayMs: Long = 0L,
         gameHistoryRepository: GameHistoryRepository = FakeGameHistoryRepository(),
         turnIntroDelayMs: Long = 0L,
-        clockMs: () -> Long = { 0L }
+        clockMs: () -> Long = { 0L },
+        savedGameStore: SavedGameStore = InMemorySavedGameStore()
     ): GameViewModel {
         val repository = FakeQuestionRepository(questionCount)
         return GameViewModel(
@@ -585,7 +702,8 @@ class GameViewModelTest {
             saveCompletedGameUseCase = SaveCompletedGameUseCase(gameHistoryRepository),
             answerRevealDelayMs = answerRevealDelayMs,
             turnIntroDelayMs = turnIntroDelayMs,
-            clockMs = clockMs
+            clockMs = clockMs,
+            savedGameStore = savedGameStore
         )
     }
 

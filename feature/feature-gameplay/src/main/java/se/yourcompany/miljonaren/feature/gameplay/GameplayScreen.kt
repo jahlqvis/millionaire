@@ -41,10 +41,17 @@ import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.semantics.LiveRegionMode
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.liveRegion
+import androidx.compose.ui.semantics.role
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.semantics.stateDescription
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import se.yourcompany.miljonaren.core.ui.focusOnAppear
 import se.yourcompany.miljonaren.core.ui.TvOptionCard
 import se.yourcompany.miljonaren.core.ui.TvOptionCardState
 import se.yourcompany.miljonaren.core.ui.TvScreenScaffold
@@ -62,7 +69,8 @@ data class GameplayOptionUiState(
     val id: String,
     val displayText: String,
     val isEnabled: Boolean,
-    val state: GameplayOptionState = GameplayOptionState.NORMAL
+    val state: GameplayOptionState = GameplayOptionState.NORMAL,
+    val stateDescription: String? = null
 )
 
 data class GameplayPlayerUiState(
@@ -70,7 +78,8 @@ data class GameplayPlayerUiState(
     val isActive: Boolean,
     val colorIndex: Int = 0,
     val score: Int = 0,
-    val isEliminated: Boolean = false
+    val isEliminated: Boolean = false,
+    val stateDescription: String? = null
 )
 
 data class AudienceVoteUiState(val label: String, val percentage: Int)
@@ -139,7 +148,10 @@ fun GameplayScreen(
                 }
             },
             confirmButton = {
-                TextButton(onClick = onDismissAdvice) {
+                TextButton(
+                    onClick = onDismissAdvice,
+                    modifier = Modifier.focusOnAppear()
+                ) {
                     Text(advice.continueLabel, fontSize = 24.sp)
                 }
             }
@@ -236,6 +248,7 @@ fun GameplayScreen(
                                 colorIndex = player.colorIndex,
                                 score = player.score,
                                 isEliminated = player.isEliminated,
+                                stateDescription = player.stateDescription,
                                 modifier = Modifier.weight(1f)
                             )
                         }
@@ -316,7 +329,8 @@ fun GameplayScreen(
                                     modifier = Modifier.weight(1f),
                                     enabled = !state.answerLocked && option.isEnabled,
                                     state = option.state.toCardState(),
-                                    height = null
+                                    height = null,
+                                    stateDescription = option.stateDescription
                                 )
                             }
                             if (rowOptions.size == 1) {
@@ -357,11 +371,13 @@ private fun TurnIntroCard(label: String, colorIndex: Int) {
             fontSize = 60.sp,
             fontWeight = FontWeight.Bold,
             textAlign = TextAlign.Center,
-            modifier = Modifier.graphicsLayer {
-                scaleX = scale
-                scaleY = scale
-                this.alpha = alpha
-            }
+            modifier = Modifier
+                .semantics { liveRegion = LiveRegionMode.Polite }
+                .graphicsLayer {
+                    scaleX = scale
+                    scaleY = scale
+                    this.alpha = alpha
+                }
         )
     }
 }
@@ -373,8 +389,10 @@ private fun PlayerScoreChip(
     colorIndex: Int,
     score: Int,
     isEliminated: Boolean,
+    stateDescription: String?,
     modifier: Modifier = Modifier
 ) {
+    val stateText = stateDescription
     val playerColor = TvTheme.playerColor(colorIndex)
     val container by animateColorAsState(
         targetValue = if (isActive) TvTheme.SurfaceAlt else TvTheme.Surface,
@@ -386,7 +404,7 @@ private fun PlayerScoreChip(
     )
     val textColor by animateColorAsState(
         targetValue = when {
-            isEliminated -> TvTheme.TextSecondary.copy(alpha = 0.6f)
+            isEliminated -> TvTheme.TextSecondary.copy(alpha = 0.75f)
             isActive -> playerColor
             else -> TvTheme.TextSecondary
         },
@@ -419,6 +437,11 @@ private fun PlayerScoreChip(
                 color = border,
                 shape = shape
             )
+            .semantics(mergeDescendants = true) {
+                if (stateText != null) {
+                    this.stateDescription = stateText
+                }
+            }
             .padding(horizontal = 10.dp, vertical = 6.dp),
         contentAlignment = Alignment.Center
     ) {
@@ -453,6 +476,9 @@ private fun FeedbackBanner(
         shape = shape,
         modifier = Modifier
             .fillMaxWidth()
+            .semantics(mergeDescendants = true) {
+                liveRegion = LiveRegionMode.Polite
+            }
             .graphicsLayer {
                 scaleX = scale
                 scaleY = scale
@@ -519,6 +545,7 @@ private fun RevealContinueButton(
                 onClick = onClick
             )
             .focusable(interactionSource = interactionSource)
+            .semantics { role = Role.Button }
             .padding(horizontal = 16.dp, vertical = 8.dp),
         contentAlignment = Alignment.Center
     ) {

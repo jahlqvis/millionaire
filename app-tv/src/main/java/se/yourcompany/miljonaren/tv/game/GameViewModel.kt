@@ -45,7 +45,8 @@ class GameViewModel(
     private val urgentTimerWindowMs: Long = 3_000L,
     private val urgentTickStepMs: Long = 500L,
     private val turnIntroDelayMs: Long = 1500L,
-    private val clockMs: () -> Long = { System.currentTimeMillis() }
+    private val clockMs: () -> Long = { System.currentTimeMillis() },
+    private val savedGameStore: SavedGameStore = InMemorySavedGameStore()
 ) : ViewModel() {
 
     private val _uiState = MutableStateFlow(GameUiState())
@@ -66,6 +67,108 @@ class GameViewModel(
     private var fastestAnswerPlayerName: String? = null
     private var questionShownAtMs = 0L
 
+    init {
+        restoreSavedGame()
+    }
+
+    private fun restoreSavedGame() {
+        val saved = runCatching { savedGameStore.load() }.getOrNull() ?: return
+        if (!isValidSnapshot(saved)) {
+            clearSavedGame()
+            return
+        }
+        currentStreaks.clear()
+        currentStreaks.putAll(saved.stats.currentStreaks)
+        bestStreaks.clear()
+        bestStreaks.putAll(saved.stats.bestStreaks)
+        fastestAnswerMs = saved.stats.fastestAnswerMs
+        fastestAnswerPlayerName = saved.stats.fastestAnswerPlayerName
+        revealRemainingMs = if (saved.answerLocked) {
+            saved.stats.revealRemainingMs.coerceIn(0L, answerRevealDelayMs)
+        } else {
+            0L
+        }
+        // The elapsed-time clock starts fresh when the player resumes after a process restart.
+        questionShownAtMs = clockMs()
+        _uiState.value = GameUiState(
+            session = saved.session,
+            currentQuestion = saved.currentQuestion,
+            remainingOptionIds = saved.remainingOptionIds,
+            selectedOptionId = saved.selectedOptionId,
+            answerFeedback = saved.answerFeedback?.let { raw ->
+                AnswerFeedback.entries.firstOrNull { it.name == raw }
+            },
+            answerLocked = saved.answerLocked,
+            timerEnabled = saved.timerEnabled,
+            remainingTimerMs = saved.remainingTimerMs,
+            isTurnIntroVisible = false,
+            isPaused = true,
+            advice = saved.advice,
+            result = null,
+            stats = buildGameStats(saved.session)
+        )
+    }
+
+    private fun isValidSnapshot(saved: SavedGame): Boolean {
+        val session = saved.session
+        val question = saved.currentQuestion
+        if (session.status != GameStatus.IN_PROGRESS) return false
+        if (session.players.isEmpty() || session.currentPlayerIndex !in session.players.indices) return false
+        if (question.options.size != 4 || question.options.none { it.id == question.correctOptionId }) return false
+        val questionMatches = session.currentQuestionId == question.id ||
+            (saved.answerLocked && session.currentQuestionId == null)
+        if (!questionMatches) return false
+        if (saved.remainingOptionIds != null && saved.remainingOptionIds.any { id ->
+                question.options.none { it.id == id }
+            }
+        ) return false
+        if (saved.answerLocked && saved.answerFeedback == null) return false
+        if (saved.answerFeedback != null && saved.answerFeedback !in AnswerFeedback.entries.map { it.name }) return false
+        if (saved.timerEnabled && (saved.remainingTimerMs == null || saved.remainingTimerMs < 0L)) return false
+        return true
+    }
+
+    private fun persistSnapshot() {
+        val state = _uiState.value
+        val session = state.session
+        val question = state.currentQuestion
+        if (session == null || question == null || state.result != null || session.status == GameStatus.FINISHED) {
+            clearSavedGame()
+            return
+        }
+        runCatching {
+            savedGameStore.save(
+                SavedGame(
+                    session = session,
+                    currentQuestion = question,
+                    remainingOptionIds = state.remainingOptionIds,
+                    selectedOptionId = state.selectedOptionId,
+                    answerFeedback = state.answerFeedback?.name,
+                    answerLocked = state.answerLocked,
+                    timerEnabled = state.timerEnabled,
+                    remainingTimerMs = state.remainingTimerMs,
+                    advice = state.advice,
+                    stats = SavedGameStats(
+                        currentStreaks = currentStreaks.toMap(),
+                        bestStreaks = bestStreaks.toMap(),
+                        fastestAnswerMs = fastestAnswerMs,
+                        fastestAnswerPlayerName = fastestAnswerPlayerName,
+                        revealRemainingMs = revealRemainingMs
+                    )
+                )
+            )
+        }
+    }
+
+    private fun clearSavedGame() {
+        runCatching { savedGameStore.clear() }
+    }
+
+    /** Persist the latest timer/reveal progress when the app goes to the background. */
+    fun onAppBackgrounded() {
+        persistSnapshot()
+    }
+
     fun startGame(
         playerNames: List<String>,
         maxRounds: Int = 5,
@@ -82,6 +185,7 @@ class GameViewModel(
         bestStreaks.clear()
         fastestAnswerMs = null
         fastestAnswerPlayerName = null
+        revealRemainingMs = 0L
         questionShownAtMs = clockMs()
         getNextQuestionUseCase.startGame()
         val next = getNextQuestionUseCase(startedSession)
@@ -93,6 +197,7 @@ class GameViewModel(
                 result = gameResult,
                 stats = buildGameStats(next.updatedSession)
             )
+            clearSavedGame()
             _audioEvents.tryEmit(SoundEffect.GAME_COMPLETE)
             persistCompletedGame(next.updatedSession, gameResult)
             return
@@ -104,6 +209,7 @@ class GameViewModel(
             timerEnabled = timerEnabled,
             remainingTimerMs = if (timerEnabled) questionTimeLimitMs else null
         )
+        persistSnapshot()
         beginTurnIntro()
     }
 
@@ -127,6 +233,7 @@ class GameViewModel(
                 remainingOptionIds = result.remainingOptionIds
             )
         }
+        persistSnapshot()
         _audioEvents.tryEmit(SoundEffect.LIFELINE_USED)
     }
 
@@ -140,12 +247,14 @@ class GameViewModel(
         }.getOrNull() ?: return
         timerJob?.cancel()
         _uiState.update { it.copy(session = result.updatedSession, advice = result.advice) }
+        persistSnapshot()
         _audioEvents.tryEmit(SoundEffect.LIFELINE_USED)
     }
 
     fun dismissAdvice() {
         if (_uiState.value.advice == null) return
         _uiState.update { it.copy(advice = null) }
+        persistSnapshot()
         scheduleTimer()
     }
 
@@ -211,6 +320,7 @@ class GameViewModel(
         )
 
         revealRemainingMs = answerRevealDelayMs
+        persistSnapshot()
         scheduleReveal()
     }
 
@@ -220,6 +330,7 @@ class GameViewModel(
         timerJob?.cancel()
         revealJob?.cancel()
         introJob?.cancel()
+        persistSnapshot()
     }
 
     fun resumeGame() {
@@ -230,6 +341,7 @@ class GameViewModel(
             _uiState.value.answerLocked -> scheduleReveal()
             else -> scheduleTimer()
         }
+        persistSnapshot()
     }
 
     private fun scheduleTimer() {
@@ -297,6 +409,7 @@ class GameViewModel(
                 result = gameResult,
                 stats = buildGameStats(progressed)
             )
+            clearSavedGame()
             _audioEvents.tryEmit(SoundEffect.GAME_COMPLETE)
             persistCompletedGame(progressed, gameResult)
             return
@@ -312,17 +425,20 @@ class GameViewModel(
                 result = gameResult,
                 stats = buildGameStats(next.updatedSession)
             )
+            clearSavedGame()
             _audioEvents.tryEmit(SoundEffect.GAME_COMPLETE)
             persistCompletedGame(next.updatedSession, gameResult)
             return
         }
 
+        revealRemainingMs = 0L
         _uiState.value = GameUiState(
             session = next.updatedSession,
             currentQuestion = next.question,
             timerEnabled = _uiState.value.timerEnabled,
             remainingTimerMs = if (_uiState.value.timerEnabled) questionTimeLimitMs else null
         )
+        persistSnapshot()
         beginTurnIntro()
     }
 
@@ -359,6 +475,12 @@ class GameViewModel(
         timerJob?.cancel()
         revealJob?.cancel()
         introJob?.cancel()
+        currentStreaks.clear()
+        bestStreaks.clear()
+        fastestAnswerMs = null
+        fastestAnswerPlayerName = null
+        revealRemainingMs = 0L
+        clearSavedGame()
         _uiState.value = GameUiState()
     }
 

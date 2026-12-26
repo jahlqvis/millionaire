@@ -23,6 +23,11 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.clearAndSetSemantics
+import androidx.compose.ui.semantics.role
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.semantics.stateDescription
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
@@ -42,8 +47,10 @@ fun TvOptionCard(
     modifier: Modifier = Modifier,
     enabled: Boolean = true,
     state: TvOptionCardState = TvOptionCardState.NORMAL,
-    height: Dp? = 80.dp
+    height: Dp? = 80.dp,
+    stateDescription: String? = null
 ) {
+    val stateText = stateDescription
     val interactionSource = remember { MutableInteractionSource() }
     val isFocused by interactionSource.collectIsFocusedAsState()
     val shape = RoundedCornerShape(16.dp)
@@ -110,6 +117,12 @@ fun TvOptionCard(
                 onClick = onClick
             )
             .focusable(enabled = enabled, interactionSource = interactionSource)
+            .semantics(mergeDescendants = true) {
+                role = Role.Button
+                if (stateText != null) {
+                    this.stateDescription = stateText
+                }
+            }
             .padding(horizontal = 18.dp, vertical = 12.dp),
         contentAlignment = Alignment.CenterStart
     ) {
@@ -129,13 +142,15 @@ fun TvOptionCard(
                     text = "✓",
                     color = TvTheme.Success,
                     fontSize = 26.sp,
-                    fontWeight = FontWeight.Bold
+                    fontWeight = FontWeight.Bold,
+                    modifier = Modifier.clearAndSetSemantics {}
                 )
                 TvOptionCardState.WRONG -> Text(
                     text = "✗",
                     color = TvTheme.Error,
                     fontSize = 26.sp,
-                    fontWeight = FontWeight.Bold
+                    fontWeight = FontWeight.Bold,
+                    modifier = Modifier.clearAndSetSemantics {}
                 )
                 else -> Unit
             }

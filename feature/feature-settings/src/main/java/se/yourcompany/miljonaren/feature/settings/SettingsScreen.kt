@@ -10,9 +10,13 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.semantics.LiveRegionMode
+import androidx.compose.ui.semantics.liveRegion
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import se.yourcompany.miljonaren.core.ui.focusOnAppear
 import se.yourcompany.miljonaren.core.ui.TvScreenScaffold
 import se.yourcompany.miljonaren.core.ui.TvSecondaryButton
 import se.yourcompany.miljonaren.core.ui.TvTheme
@@ -57,7 +61,12 @@ fun SettingsScreen(
             Text(state.title, color = TvTheme.TextPrimary, fontSize = 40.sp, fontWeight = FontWeight.Bold)
             Text(state.soundLabel, color = TvTheme.TextPrimary, fontSize = 22.sp)
             Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-                TvSecondaryButton(state.soundOnLabel, { onSoundChanged(true) }, selected = state.soundEnabled, modifier = Modifier.weight(1f))
+                TvSecondaryButton(
+                    state.soundOnLabel,
+                    { onSoundChanged(true) },
+                    selected = state.soundEnabled,
+                    modifier = Modifier.weight(1f).focusOnAppear()
+                )
                 TvSecondaryButton(state.soundOffLabel, { onSoundChanged(false) }, selected = !state.soundEnabled, modifier = Modifier.weight(1f))
             }
             Text(state.musicLabel, color = TvTheme.TextPrimary, fontSize = 22.sp)
@@ -75,7 +84,14 @@ fun SettingsScreen(
                     )
                 }
             }
-            state.error?.let { Text(it, color = TvTheme.Error, fontSize = 18.sp) }
+            state.error?.let {
+                Text(
+                    it,
+                    color = TvTheme.Error,
+                    fontSize = 18.sp,
+                    modifier = Modifier.semantics { liveRegion = LiveRegionMode.Polite }
+                )
+            }
             TvSecondaryButton(state.clearLabel, onClearHistory, enabled = !state.isBusy, modifier = Modifier.fillMaxWidth())
             Text(state.flaggedLabel, color = TvTheme.TextPrimary, fontSize = 22.sp)
             if (state.flaggedItems.isEmpty()) {
