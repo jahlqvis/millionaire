@@ -22,7 +22,9 @@ data class HomeUiState(
     val primaryActionLabel: String,
     val historyActionLabel: String,
     val settingsActionLabel: String,
-    val resumeActionLabel: String? = null
+    val resumeActionLabel: String? = null,
+    val reportActionLabel: String? = null,
+    val flagMessage: String? = null
 )
 
 @Composable
@@ -31,12 +33,14 @@ fun HomeScreen(
     onStartGame: () -> Unit,
     onOpenHistory: () -> Unit,
     onOpenSettings: () -> Unit,
-    onResumeGame: () -> Unit
+    onResumeGame: () -> Unit,
+    onReportQuestion: () -> Unit
 ) {
+    val compact = state.reportActionLabel != null
     TvScreenScaffold {
         Column(
             modifier = Modifier.widthIn(max = 720.dp),
-            verticalArrangement = Arrangement.spacedBy(24.dp),
+            verticalArrangement = Arrangement.spacedBy(if (compact) 10.dp else 24.dp),
             horizontalAlignment = Alignment.CenterHorizontally
         ) {
             Text(
@@ -45,13 +49,26 @@ fun HomeScreen(
                 fontSize = 56.sp,
                 fontWeight = FontWeight.Bold
             )
-            Text(
-                text = state.subtitle,
-                color = TvTheme.TextSecondary,
-                fontSize = 24.sp
-            )
+            if (!compact) {
+                Text(
+                    text = state.subtitle,
+                    color = TvTheme.TextSecondary,
+                    fontSize = 24.sp
+                )
+            }
             state.resumeActionLabel?.let { label ->
                 TvPrimaryButton(label = label, onClick = onResumeGame, modifier = Modifier.fillMaxWidth())
+            }
+            state.reportActionLabel?.let { label ->
+                TvSecondaryButton(label = label, onClick = onReportQuestion, modifier = Modifier.fillMaxWidth())
+            }
+            state.flagMessage?.let { message ->
+                Text(
+                    text = message,
+                    color = TvTheme.Accent,
+                    fontSize = 18.sp,
+                    fontWeight = FontWeight.Medium
+                )
             }
             TvPrimaryButton(
                 label = state.primaryActionLabel,

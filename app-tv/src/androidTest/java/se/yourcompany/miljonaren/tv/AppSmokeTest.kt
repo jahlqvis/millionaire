@@ -83,8 +83,24 @@ class AppSmokeTest {
         composeRule.onNodeWithText("Bakgrundsmusik").assertExists()
         composeRule.onNodeWithText("Antal sparade spel").assertExists()
         composeRule.onNodeWithText("Rensa historik").assertExists()
+        composeRule.onNodeWithText("Markerade frågor", substring = true).performScrollTo().assertExists()
+        composeRule.onNodeWithText("Rensa markerade frågor").performScrollTo().assertExists()
         composeRule.onNodeWithText("Tillbaka").performScrollTo().performClick()
         composeRule.onNodeWithText("Starta spel").assertExists()
+    }
+
+    @Test
+    fun pausedQuestionCanBeReported() {
+        composeRule.onNodeWithText("Starta spel").performClick()
+        startGameFromSetup()
+        composeRule.runOnIdle { composeRule.activity.onBackPressedDispatcher.onBackPressed() }
+        composeRule.onNodeWithText("Rapportera frågan").assertExists().performClick()
+        composeRule.waitUntil(timeoutMillis = 5_000) {
+            composeRule.onAllNodesWithText("markerad", substring = true).fetchSemanticsNodes().isNotEmpty()
+        }
+        composeRule.onNodeWithText("Inställningar").performClick()
+        composeRule.onNodeWithText("Markerade frågor", substring = true).performScrollTo().assertExists()
+        composeRule.onNodeWithText("Rensa markerade frågor").performScrollTo().assertExists()
     }
 
     @Test

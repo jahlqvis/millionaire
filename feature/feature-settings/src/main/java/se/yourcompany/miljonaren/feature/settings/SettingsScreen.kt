@@ -30,6 +30,10 @@ data class SettingsUiState(
     val historyLabel: String,
     val historyLimit: Int,
     val clearLabel: String,
+    val flaggedLabel: String,
+    val flaggedEmptyLabel: String,
+    val flaggedItems: List<String>,
+    val clearFlaggedLabel: String,
     val backLabel: String,
     val isBusy: Boolean,
     val error: String?
@@ -42,6 +46,7 @@ fun SettingsScreen(
     onMusicChanged: (Boolean) -> Unit,
     onHistoryLimitChanged: (Int) -> Unit,
     onClearHistory: () -> Unit,
+    onClearFlagged: () -> Unit,
     onBack: () -> Unit
 ) {
     TvScreenScaffold {
@@ -72,6 +77,22 @@ fun SettingsScreen(
             }
             state.error?.let { Text(it, color = TvTheme.Error, fontSize = 18.sp) }
             TvSecondaryButton(state.clearLabel, onClearHistory, enabled = !state.isBusy, modifier = Modifier.fillMaxWidth())
+            Text(state.flaggedLabel, color = TvTheme.TextPrimary, fontSize = 22.sp)
+            if (state.flaggedItems.isEmpty()) {
+                Text(state.flaggedEmptyLabel, color = TvTheme.TextSecondary, fontSize = 18.sp)
+            } else {
+                Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                    state.flaggedItems.forEach { item ->
+                        Text(item, color = TvTheme.TextSecondary, fontSize = 16.sp)
+                    }
+                }
+            }
+            TvSecondaryButton(
+                label = state.clearFlaggedLabel,
+                onClick = onClearFlagged,
+                enabled = state.flaggedItems.isNotEmpty() && !state.isBusy,
+                modifier = Modifier.fillMaxWidth()
+            )
             TvSecondaryButton(state.backLabel, onBack, modifier = Modifier.fillMaxWidth())
         }
     }

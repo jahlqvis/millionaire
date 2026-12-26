@@ -7,6 +7,9 @@
     <string name="home_history">Historik</string>
     <string name="home_settings">Inställningar</string>
     <string name="home_resume">Fortsätt spel</string>
+    <string name="home_report_question">Rapportera frågan</string>
+    <string name="home_question_flagged">Frågan är markerad.</string>
+    <string name="home_question_already_flagged">Frågan är redan markerad.</string>
     <string name="home_discard_title">Avsluta pausat spel?</string>
     <string name="home_discard_message">Det pausade spelet försvinner om du startar ett nytt.</string>
     <string name="home_discard_confirm">Starta nytt spel</string>
@@ -86,6 +89,13 @@
     <string name="settings_clear_message">Alla sparade spelresultat tas bort. Det går inte att ångra.</string>
     <string name="settings_clear_confirm">Rensa</string>
     <string name="settings_error">Kunde inte uppdatera historiken. Försök igen.</string>
+    <string name="settings_flagged_questions">Markerade frågor (%1$d)</string>
+    <string name="settings_no_flagged_questions">Inga markerade frågor</string>
+    <string name="settings_flagged_item">%1$s · %2$s: %3$s</string>
+    <string name="settings_clear_flagged">Rensa markerade frågor</string>
+    <string name="settings_clear_flagged_title">Rensa markerade frågor?</string>
+    <string name="settings_clear_flagged_message">Alla markerade frågor tas bort. Det går inte att ångra.</string>
+    <string name="settings_clear_flagged_confirm">Rensa</string>
 
     <string name="default_player_name">Spelare %1$d</string>
 </resources>

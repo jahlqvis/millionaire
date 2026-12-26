@@ -1,6 +1,6 @@
 # Bundled question pack format
 
-The app offers one selectable theme per bundled question pack. The existing **Blandat** theme reads `data/data-local-content/src/main/resources/questions.json`; it contains the original 25-question seed, not the 600-question content target. Players choose one theme when setting up a game.
+The app offers one selectable theme per bundled question pack. The existing **Blandat** theme reads `data/data-local-content/src/main/resources/questions.json`; it contains the reviewed 600-question library (`q001`–`q600`). Players choose one theme when setting up a game. Run `python3 tools/audit-questions.py --strict` to check the library's balance and editorial rules.
 
 ## Add a theme
 

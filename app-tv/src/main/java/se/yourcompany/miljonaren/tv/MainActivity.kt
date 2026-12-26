@@ -33,6 +33,7 @@ import se.yourcompany.miljonaren.core.audio.GameMusicTrack
 import se.yourcompany.miljonaren.core.audio.MediaPlayerGameMusicPlayer
 import se.yourcompany.miljonaren.core.audio.SoundPoolGameAudioPlayer
 import se.yourcompany.miljonaren.domain.model.Difficulty
+import se.yourcompany.miljonaren.domain.model.FlaggedQuestion
 import se.yourcompany.miljonaren.domain.model.LifelineType
 import se.yourcompany.miljonaren.domain.usecase.SUPPORTED_ROUND_COUNTS
 import se.yourcompany.miljonaren.core.navigation.AppRoutes
@@ -149,6 +150,8 @@ private fun MillionaireTvRoot() {
     var timerEnabled by remember { mutableStateOf(settingsState.lastTimerEnabled) }
     var showDiscardConfirmation by remember { mutableStateOf(false) }
     var showClearHistoryConfirmation by remember { mutableStateOf(false) }
+    var showClearFlaggedConfirmation by remember { mutableStateOf(false) }
+    var flaggedQuestionFeedback by remember { mutableStateOf<String?>(null) }
     var playerNames by remember {
         mutableStateOf(initialPlayerNames(settingsState.lastPlayerNames, defaultPlayerNames))
     }
@@ -270,6 +273,7 @@ private fun MillionaireTvRoot() {
             confirmButton = {
                 TextButton(onClick = {
                     showDiscardConfirmation = false
+                    flaggedQuestionFeedback = null
                     gameViewModel.restartGame()
                     openPlayerSetup()
                 }) { Text(stringResource(id = R.string.home_discard_confirm)) }
@@ -301,11 +305,33 @@ private fun MillionaireTvRoot() {
         )
     }
 
+    if (showClearFlaggedConfirmation) {
+        AlertDialog(
+            onDismissRequest = { showClearFlaggedConfirmation = false },
+            title = { Text(stringResource(id = R.string.settings_clear_flagged_title)) },
+            text = { Text(stringResource(id = R.string.settings_clear_flagged_message)) },
+            confirmButton = {
+                TextButton(onClick = {
+                    showClearFlaggedConfirmation = false
+                    settingsViewModel.clearFlaggedQuestions()
+                }) { Text(stringResource(id = R.string.settings_clear_flagged_confirm)) }
+            },
+            dismissButton = {
+                TextButton(onClick = { showClearFlaggedConfirmation = false }) {
+                    Text(stringResource(id = R.string.home_discard_cancel))
+                }
+            }
+        )
+    }
+
     NavHost(
         navController = navController,
         startDestination = AppRoutes.HOME
     ) {
         composable(AppRoutes.HOME) {
+            val pausedQuestion = uiState.currentQuestion
+            val questionFlaggedMessage = stringResource(id = R.string.home_question_flagged)
+            val questionAlreadyFlaggedMessage = stringResource(id = R.string.home_question_already_flagged)
             HomeScreen(
                 state = HomeUiState(
                     title = stringResource(id = R.string.app_name),
@@ -313,7 +339,11 @@ private fun MillionaireTvRoot() {
                     primaryActionLabel = stringResource(id = R.string.home_start_game),
                     historyActionLabel = stringResource(id = R.string.home_history),
                     settingsActionLabel = stringResource(id = R.string.home_settings),
-                    resumeActionLabel = if (uiState.isPaused) stringResource(id = R.string.home_resume) else null
+                    resumeActionLabel = if (uiState.isPaused) stringResource(id = R.string.home_resume) else null,
+                    reportActionLabel = if (uiState.isPaused && pausedQuestion != null) {
+                        stringResource(id = R.string.home_report_question)
+                    } else null,
+                    flagMessage = flaggedQuestionFeedback
                 ),
                 onStartGame = {
                     if (uiState.isPaused) showDiscardConfirmation = true else openPlayerSetup()
@@ -327,8 +357,27 @@ private fun MillionaireTvRoot() {
                     navController.navigate(AppRoutes.SETTINGS) { launchSingleTop = true }
                 },
                 onResumeGame = {
+                    flaggedQuestionFeedback = null
                     gameViewModel.resumeGame()
                     navController.navigate(AppRoutes.GAMEPLAY) { launchSingleTop = true }
+                },
+                onReportQuestion = {
+                    val question = pausedQuestion
+                    if (question != null) {
+                        val added = settingsViewModel.flagQuestion(
+                            FlaggedQuestion(
+                                questionId = question.id,
+                                category = question.category,
+                                textSv = question.textSv,
+                                flaggedAtEpochMs = System.currentTimeMillis()
+                            )
+                        )
+                        flaggedQuestionFeedback = if (added) {
+                            questionFlaggedMessage
+                        } else {
+                            questionAlreadyFlaggedMessage
+                        }
+                    }
                 }
             )
         }
@@ -348,6 +397,20 @@ private fun MillionaireTvRoot() {
                     historyLabel = stringResource(id = R.string.settings_history_limit),
                     historyLimit = settingsState.historyLimit,
                     clearLabel = stringResource(id = R.string.settings_clear_history),
+                    flaggedLabel = stringResource(
+                        id = R.string.settings_flagged_questions,
+                        settingsState.flaggedQuestions.size
+                    ),
+                    flaggedEmptyLabel = stringResource(id = R.string.settings_no_flagged_questions),
+                    flaggedItems = settingsState.flaggedQuestions.map { flagged ->
+                        stringResource(
+                            id = R.string.settings_flagged_item,
+                            flagged.questionId,
+                            flagged.category,
+                            flagged.textSv
+                        )
+                    },
+                    clearFlaggedLabel = stringResource(id = R.string.settings_clear_flagged),
                     backLabel = stringResource(id = R.string.player_setup_back),
                     isBusy = settingsState.isBusy,
                     error = if (settingsState.hasError) stringResource(id = R.string.settings_error) else null
@@ -356,6 +419,7 @@ private fun MillionaireTvRoot() {
                 onMusicChanged = settingsViewModel::setMusicEnabled,
                 onHistoryLimitChanged = settingsViewModel::setHistoryLimit,
                 onClearHistory = { showClearHistoryConfirmation = true },
+                onClearFlagged = { showClearFlaggedConfirmation = true },
                 onBack = { navController.popBackStack() }
             )
         }
@@ -471,6 +535,7 @@ private fun MillionaireTvRoot() {
 
         composable(AppRoutes.GAMEPLAY) {
             val pauseAndGoHome: () -> Unit = {
+                flaggedQuestionFeedback = null
                 gameViewModel.pauseGame()
                 navController.navigate(AppRoutes.HOME) {
                     popUpTo(AppRoutes.HOME) { inclusive = false }

@@ -7,6 +7,8 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
+import se.yourcompany.miljonaren.domain.model.FlaggedQuestion
+import se.yourcompany.miljonaren.domain.usecase.FlaggedQuestionStore
 import se.yourcompany.miljonaren.domain.usecase.GameHistoryRepository
 import se.yourcompany.miljonaren.domain.usecase.GameSettingsStore
 
@@ -19,13 +21,15 @@ data class SettingsState(
     val lastTimerEnabled: Boolean = false,
     val lastThemeId: String = "",
     val knownPlayerNames: List<String> = emptyList(),
+    val flaggedQuestions: List<FlaggedQuestion> = emptyList(),
     val isBusy: Boolean = false,
     val hasError: Boolean = false
 )
 
 class SettingsViewModel(
     private val store: GameSettingsStore,
-    private val history: GameHistoryRepository
+    private val history: GameHistoryRepository,
+    private val flaggedStore: FlaggedQuestionStore
 ) : ViewModel() {
     private val _state = MutableStateFlow(
         SettingsState(
@@ -36,10 +40,26 @@ class SettingsViewModel(
             lastRoundCount = store.lastRoundCount,
             lastTimerEnabled = store.lastTimerEnabled,
             lastThemeId = store.lastThemeId,
-            knownPlayerNames = store.knownPlayerNames
+            knownPlayerNames = store.knownPlayerNames,
+            flaggedQuestions = flaggedStore.flaggedQuestions
         )
     )
     val state = _state.asStateFlow()
+
+    /** Returns false when the question was already flagged. */
+    fun flagQuestion(question: FlaggedQuestion): Boolean {
+        val existing = flaggedStore.flaggedQuestions
+        if (existing.any { it.questionId == question.questionId }) return false
+        val updated = (listOf(question) + existing).take(MAX_FLAGGED_QUESTIONS)
+        flaggedStore.flaggedQuestions = updated
+        _state.update { it.copy(flaggedQuestions = updated) }
+        return true
+    }
+
+    fun clearFlaggedQuestions() {
+        flaggedStore.flaggedQuestions = emptyList()
+        _state.update { it.copy(flaggedQuestions = emptyList()) }
+    }
 
     fun setSoundEnabled(enabled: Boolean) {
         store.soundEnabled = enabled
@@ -90,6 +110,7 @@ class SettingsViewModel(
 
     private companion object {
         const val MAX_KNOWN_PLAYER_NAMES = 8
+        const val MAX_FLAGGED_QUESTIONS = 100
     }
 
     fun setHistoryLimit(limit: Int) {
