@@ -41,7 +41,9 @@ class GameViewModel(
         SaveCompletedGameUseCase(NoOpGameHistoryRepository()),
     private val answerRevealDelayMs: Long = 5000L,
     private val questionTimeLimitMs: Long = 30_000L,
-    private val timerTickWindowMs: Long = 10_000L
+    private val timerTickWindowMs: Long = 10_000L,
+    private val turnIntroDelayMs: Long = 1500L,
+    private val clockMs: () -> Long = { System.currentTimeMillis() }
 ) : ViewModel() {
 
     private val _uiState = MutableStateFlow(GameUiState())
@@ -54,7 +56,13 @@ class GameViewModel(
     val audioEvents: SharedFlow<SoundEffect> = _audioEvents.asSharedFlow()
     private var timerJob: Job? = null
     private var revealJob: Job? = null
+    private var introJob: Job? = null
     private var revealRemainingMs = 0L
+    private val currentStreaks = mutableMapOf<String, Int>()
+    private val bestStreaks = mutableMapOf<String, Int>()
+    private var fastestAnswerMs: Long? = null
+    private var fastestAnswerPlayerName: String? = null
+    private var questionShownAtMs = 0L
 
     fun startGame(
         playerNames: List<String>,
@@ -67,6 +75,12 @@ class GameViewModel(
         getNextQuestionUseCase.selectQuestionTheme(themeId)
         timerJob?.cancel()
         revealJob?.cancel()
+        introJob?.cancel()
+        currentStreaks.clear()
+        bestStreaks.clear()
+        fastestAnswerMs = null
+        fastestAnswerPlayerName = null
+        questionShownAtMs = clockMs()
         getNextQuestionUseCase.startGame()
         val next = getNextQuestionUseCase(startedSession)
 
@@ -74,7 +88,8 @@ class GameViewModel(
             val gameResult = finishGameUseCase(next.updatedSession)
             _uiState.value = GameUiState(
                 session = next.updatedSession,
-                result = gameResult
+                result = gameResult,
+                stats = buildGameStats(next.updatedSession)
             )
             _audioEvents.tryEmit(SoundEffect.GAME_COMPLETE)
             persistCompletedGame(next.updatedSession, gameResult)
@@ -87,14 +102,16 @@ class GameViewModel(
             timerEnabled = timerEnabled,
             remainingTimerMs = if (timerEnabled) questionTimeLimitMs else null
         )
-        scheduleTimer()
+        beginTurnIntro()
     }
 
     fun useFiftyFifty() {
         val currentState = _uiState.value
         val activeSession = currentState.session ?: return
         val activeQuestion = currentState.currentQuestion ?: return
-        if (currentState.isPaused || currentState.advice != null || currentState.answerLocked || currentState.remainingOptionIds != null) {
+        if (currentState.isPaused || currentState.isTurnIntroVisible || currentState.advice != null ||
+            currentState.answerLocked || currentState.remainingOptionIds != null
+        ) {
             return
         }
 
@@ -114,7 +131,7 @@ class GameViewModel(
         val state = _uiState.value
         val session = state.session ?: return
         val question = state.currentQuestion ?: return
-        if (state.isPaused || state.answerLocked || state.advice != null) return
+        if (state.isPaused || state.isTurnIntroVisible || state.answerLocked || state.advice != null) return
         val result = runCatching {
             getLifelineAdviceUseCase(session, question, type, state.remainingOptionIds)
         }.getOrNull() ?: return
@@ -136,7 +153,7 @@ class GameViewModel(
         val currentState = _uiState.value
         val activeSession = currentState.session ?: return
         val activeQuestion = currentState.currentQuestion ?: return
-        if (currentState.isPaused || currentState.advice != null || currentState.answerLocked) {
+        if (currentState.isPaused || currentState.isTurnIntroVisible || currentState.advice != null || currentState.answerLocked) {
             return
         }
         if (selectedOptionId != null &&
@@ -152,6 +169,20 @@ class GameViewModel(
             question = activeQuestion,
             selectedOptionId = selectedOptionId
         )
+
+        val activePlayer = activeSession.activePlayer
+        val elapsedMs = (clockMs() - questionShownAtMs).coerceAtLeast(0L)
+        if (evaluated.isCorrect) {
+            val streak = (currentStreaks[activePlayer.id] ?: 0) + 1
+            currentStreaks[activePlayer.id] = streak
+            if (streak > (bestStreaks[activePlayer.id] ?: 0)) bestStreaks[activePlayer.id] = streak
+            if (fastestAnswerMs == null || elapsedMs < fastestAnswerMs!!) {
+                fastestAnswerMs = elapsedMs
+                fastestAnswerPlayerName = activePlayer.name
+            }
+        } else {
+            currentStreaks[activePlayer.id] = 0
+        }
 
         _uiState.update {
             it.copy(
@@ -180,12 +211,17 @@ class GameViewModel(
         _uiState.update { it.copy(isPaused = true) }
         timerJob?.cancel()
         revealJob?.cancel()
+        introJob?.cancel()
     }
 
     fun resumeGame() {
         if (!_uiState.value.isPaused) return
         _uiState.update { it.copy(isPaused = false) }
-        if (_uiState.value.answerLocked) scheduleReveal() else scheduleTimer()
+        when {
+            _uiState.value.isTurnIntroVisible -> beginTurnIntro(playSound = false)
+            _uiState.value.answerLocked -> scheduleReveal()
+            else -> scheduleTimer()
+        }
     }
 
     private fun scheduleTimer() {
@@ -228,7 +264,8 @@ class GameViewModel(
                 _uiState.value = GameUiState(
                     session = progressed,
                     remainingOptionIds = null,
-                    result = gameResult
+                    result = gameResult,
+                    stats = buildGameStats(progressed)
                 )
                 _audioEvents.tryEmit(SoundEffect.GAME_COMPLETE)
                 persistCompletedGame(progressed, gameResult)
@@ -242,7 +279,8 @@ class GameViewModel(
                 _uiState.value = GameUiState(
                     session = next.updatedSession,
                     remainingOptionIds = null,
-                    result = gameResult
+                    result = gameResult,
+                    stats = buildGameStats(next.updatedSession)
                 )
                 _audioEvents.tryEmit(SoundEffect.GAME_COMPLETE)
                 persistCompletedGame(next.updatedSession, gameResult)
@@ -255,13 +293,43 @@ class GameViewModel(
                 timerEnabled = _uiState.value.timerEnabled,
                 remainingTimerMs = if (_uiState.value.timerEnabled) questionTimeLimitMs else null
             )
+            beginTurnIntro()
+        }
+    }
+
+    private fun beginTurnIntro(playSound: Boolean = true) {
+        val delayMs = turnIntroDelayMs
+        if (delayMs <= 0L) {
+            questionShownAtMs = clockMs()
+            scheduleTimer()
+            return
+        }
+        introJob?.cancel()
+        _uiState.update { it.copy(isTurnIntroVisible = true) }
+        if (playSound) _audioEvents.tryEmit(SoundEffect.TURN_START)
+        introJob = viewModelScope.launch {
+            delay(delayMs)
+            questionShownAtMs = clockMs()
+            _uiState.update { it.copy(isTurnIntroVisible = false) }
             scheduleTimer()
         }
+    }
+
+    private fun buildGameStats(session: GameSession): GameStats {
+        val longestStreak = session.players
+            .map { player -> PlayerStreakStat(player.name, bestStreaks[player.id] ?: 0) }
+            .filter { it.bestStreak > 0 }
+            .maxByOrNull { it.bestStreak }
+        val fastest = fastestAnswerMs?.let { elapsed ->
+            FastestAnswerStat(fastestAnswerPlayerName ?: "", elapsed)
+        }
+        return GameStats(longestStreak = longestStreak, fastestAnswer = fastest)
     }
 
     fun restartGame() {
         timerJob?.cancel()
         revealJob?.cancel()
+        introJob?.cancel()
         _uiState.value = GameUiState()
     }
 

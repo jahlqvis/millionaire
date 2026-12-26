@@ -13,6 +13,7 @@ const effects = {
   answer_wrong: [[330, 0.14], [220, 0.20]],
   game_complete: [[523.25, 0.12], [659.25, 0.12], [783.99, 0.12], [1046.5, 0.28]],
   timer_tick: [[1175, 0.045]],
+  turn_start: [[523.25, 0.08], [659.25, 0.10]],
 };
 
 function encodeWav(samples) {

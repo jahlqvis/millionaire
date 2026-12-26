@@ -77,7 +77,10 @@ class GameViewModelTest {
                 difficulty = Difficulty.EASY
             )
         }
-        val viewModel = GameViewModel(getNextQuestionUseCase = GetNextQuestionUseCase(repository))
+        val viewModel = GameViewModel(
+            getNextQuestionUseCase = GetNextQuestionUseCase(repository),
+            turnIntroDelayMs = 0L
+        )
         assertEquals(listOf("space", "general"), viewModel.questionThemes.map { it.id })
         viewModel.startGame(listOf("Anna"))
         assertEquals("Fråga i general", viewModel.uiState.value.currentQuestion?.textSv)
@@ -174,6 +177,68 @@ class GameViewModelTest {
         assertEquals(5, sounds.count { it == SoundEffect.TIMER_TICK })
 
         viewModel.restartGame()
+    }
+
+    @Test
+    fun turnIntro_isShownBeforeQuestionTimerStarts() = runTest {
+        val viewModel = createViewModel(
+            questionCount = 6,
+            answerRevealDelayMs = 1_000L,
+            turnIntroDelayMs = 1_500L
+        )
+        val sounds = mutableListOf<SoundEffect>()
+        backgroundScope.launch(start = CoroutineStart.UNDISPATCHED) {
+            viewModel.audioEvents.collect { sounds.add(it) }
+        }
+        viewModel.startGame(listOf("Anna"), timerEnabled = true)
+        runCurrent()
+
+        assertTrue(viewModel.uiState.value.isTurnIntroVisible)
+        assertEquals(30_000L, viewModel.uiState.value.remainingTimerMs)
+        assertEquals(listOf(SoundEffect.TURN_START), sounds)
+
+        advanceTimeBy(1_500L)
+        runCurrent()
+        assertFalse(viewModel.uiState.value.isTurnIntroVisible)
+
+        advanceTimeBy(1_000L)
+        runCurrent()
+        assertEquals(29_000L, viewModel.uiState.value.remainingTimerMs)
+        viewModel.restartGame()
+    }
+
+    @Test
+    fun gameStats_trackLongestStreakAndFastestAnswer() = runTest {
+        var now = 0L
+        val viewModel = createViewModel(
+            questionCount = 5,
+            answerRevealDelayMs = 0L,
+            clockMs = { now }
+        )
+        viewModel.startGame(listOf("Anna"))
+
+        now = 2_000L
+        viewModel.submitAnswer("A")
+        advanceUntilIdle()
+        now = 2_500L
+        viewModel.submitAnswer("A")
+        advanceUntilIdle()
+        now = 3_000L
+        viewModel.submitAnswer("B")
+        advanceUntilIdle()
+        now = 4_000L
+        viewModel.submitAnswer("A")
+        advanceUntilIdle()
+        now = 5_000L
+        viewModel.submitAnswer("A")
+        advanceUntilIdle()
+
+        val stats = viewModel.uiState.value.stats
+        assertNotNull(viewModel.uiState.value.result)
+        assertEquals("Anna", stats.longestStreak?.playerName)
+        assertEquals(2, stats.longestStreak?.bestStreak)
+        assertEquals("Anna", stats.fastestAnswer?.playerName)
+        assertEquals(500L, stats.fastestAnswer?.elapsedMs)
     }
 
     @Test
@@ -397,7 +462,8 @@ class GameViewModelTest {
         val repository = FakeQuestionRepository(5)
         val viewModel = GameViewModel(
             getNextQuestionUseCase = GetNextQuestionUseCase(repository),
-            answerRevealDelayMs = 0L
+            answerRevealDelayMs = 0L,
+            turnIntroDelayMs = 0L
         )
         viewModel.startGame(listOf("Anna"))
         viewModel.restartGame()
@@ -429,7 +495,9 @@ class GameViewModelTest {
     private fun createViewModel(
         questionCount: Int,
         answerRevealDelayMs: Long = 0L,
-        gameHistoryRepository: GameHistoryRepository = FakeGameHistoryRepository()
+        gameHistoryRepository: GameHistoryRepository = FakeGameHistoryRepository(),
+        turnIntroDelayMs: Long = 0L,
+        clockMs: () -> Long = { 0L }
     ): GameViewModel {
         val repository = FakeQuestionRepository(questionCount)
         return GameViewModel(
@@ -440,7 +508,9 @@ class GameViewModelTest {
             advanceTurnUseCase = AdvanceTurnUseCase(),
             finishGameUseCase = FinishGameUseCase(),
             saveCompletedGameUseCase = SaveCompletedGameUseCase(gameHistoryRepository),
-            answerRevealDelayMs = answerRevealDelayMs
+            answerRevealDelayMs = answerRevealDelayMs,
+            turnIntroDelayMs = turnIntroDelayMs,
+            clockMs = clockMs
         )
     }
 

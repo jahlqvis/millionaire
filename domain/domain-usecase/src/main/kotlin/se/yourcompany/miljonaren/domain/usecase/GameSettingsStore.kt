@@ -5,4 +5,7 @@ interface GameSettingsStore {
     var soundEnabled: Boolean
     var musicEnabled: Boolean
     var lastPlayerNames: List<String>
+    var lastRoundCount: Int
+    var lastTimerEnabled: Boolean
+    var lastThemeId: String
 }

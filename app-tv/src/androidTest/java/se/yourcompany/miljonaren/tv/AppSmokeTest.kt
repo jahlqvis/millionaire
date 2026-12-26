@@ -17,6 +17,12 @@ class AppSmokeTest {
     @get:Rule
     val composeRule = createAndroidComposeRule<MainActivity>()
 
+    private fun waitForGameplay() {
+        composeRule.waitUntil(timeoutMillis = 10_000) {
+            composeRule.onAllNodesWithText("50/50").fetchSemanticsNodes().isNotEmpty()
+        }
+    }
+
     @Test
     fun remoteCanOpenSetupAndStartGame() {
         fun press(key: Int) {
@@ -31,6 +37,7 @@ class AppSmokeTest {
         repeat(10) { press(KeyEvent.KEYCODE_DPAD_DOWN) }
         press(KeyEvent.KEYCODE_DPAD_RIGHT)
         press(KeyEvent.KEYCODE_DPAD_CENTER)
+        waitForGameplay()
         composeRule.onNodeWithText("50/50").assertExists()
     }
 
@@ -39,6 +46,7 @@ class AppSmokeTest {
         composeRule.onNodeWithText("Starta spel").performClick()
         composeRule.onNodeWithText("1").performClick()
         composeRule.onNodeWithText("Starta spel").performScrollTo().performClick()
+        waitForGameplay()
         composeRule.onNodeWithText("50/50").assertExists()
         composeRule.runOnIdle { composeRule.activity.onBackPressedDispatcher.onBackPressed() }
         composeRule.onNodeWithText("Fortsätt spel").assertExists()
@@ -54,6 +62,7 @@ class AppSmokeTest {
         composeRule.onNodeWithText("1").performClick()
         composeRule.onNodeWithText("30 sekunder").performScrollTo().performClick()
         composeRule.onNodeWithText("Starta spel").performScrollTo().performClick()
+        waitForGameplay()
         composeRule.onNodeWithText("50/50").performClick()
         composeRule.onNodeWithText("Fråga publiken").performClick()
         composeRule.onNodeWithText("Fortsätt").assertExists()

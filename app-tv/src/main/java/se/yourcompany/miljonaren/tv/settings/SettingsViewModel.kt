@@ -15,6 +15,9 @@ data class SettingsState(
     val soundEnabled: Boolean,
     val musicEnabled: Boolean,
     val lastPlayerNames: List<String> = emptyList(),
+    val lastRoundCount: Int = 5,
+    val lastTimerEnabled: Boolean = false,
+    val lastThemeId: String = "",
     val isBusy: Boolean = false,
     val hasError: Boolean = false
 )
@@ -28,7 +31,10 @@ class SettingsViewModel(
             historyLimit = store.historyLimit,
             soundEnabled = store.soundEnabled,
             musicEnabled = store.musicEnabled,
-            lastPlayerNames = store.lastPlayerNames
+            lastPlayerNames = store.lastPlayerNames,
+            lastRoundCount = store.lastRoundCount,
+            lastTimerEnabled = store.lastTimerEnabled,
+            lastThemeId = store.lastThemeId
         )
     )
     val state = _state.asStateFlow()
@@ -43,9 +49,24 @@ class SettingsViewModel(
         _state.update { it.copy(musicEnabled = enabled) }
     }
 
-    fun setLastPlayerNames(names: List<String>) {
-        store.lastPlayerNames = names
-        _state.update { it.copy(lastPlayerNames = store.lastPlayerNames) }
+    fun rememberGameSetup(
+        playerNames: List<String>,
+        roundCount: Int,
+        timerEnabled: Boolean,
+        themeId: String
+    ) {
+        store.lastPlayerNames = playerNames
+        store.lastRoundCount = roundCount
+        store.lastTimerEnabled = timerEnabled
+        store.lastThemeId = themeId
+        _state.update {
+            it.copy(
+                lastPlayerNames = store.lastPlayerNames,
+                lastRoundCount = store.lastRoundCount,
+                lastTimerEnabled = store.lastTimerEnabled,
+                lastThemeId = store.lastThemeId
+            )
+        }
     }
 
     fun setHistoryLimit(limit: Int) {

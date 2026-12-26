@@ -5,5 +5,6 @@ enum class SoundEffect {
     ANSWER_CORRECT,
     ANSWER_WRONG,
     GAME_COMPLETE,
-    TIMER_TICK
+    TIMER_TICK,
+    TURN_START
 }

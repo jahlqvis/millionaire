@@ -28,7 +28,9 @@ import androidx.navigation.compose.rememberNavController
 import kotlinx.coroutines.flow.collectLatest
 import se.yourcompany.miljonaren.core.audio.MediaPlayerGameMusicPlayer
 import se.yourcompany.miljonaren.core.audio.SoundPoolGameAudioPlayer
+import se.yourcompany.miljonaren.domain.model.Difficulty
 import se.yourcompany.miljonaren.domain.model.LifelineType
+import se.yourcompany.miljonaren.domain.usecase.SUPPORTED_ROUND_COUNTS
 import se.yourcompany.miljonaren.core.navigation.AppRoutes
 import se.yourcompany.miljonaren.feature.gameplay.GameplayOptionState
 import se.yourcompany.miljonaren.feature.gameplay.GameplayOptionUiState
@@ -116,9 +118,17 @@ private fun MillionaireTvRoot() {
     var playerCount by remember {
         mutableIntStateOf(rememberedPlayerCount(settingsState.lastPlayerNames))
     }
-    var selectedThemeId by remember(gameViewModel) { mutableStateOf(gameViewModel.defaultQuestionThemeId) }
-    var roundCount by remember { mutableIntStateOf(5) }
-    var timerEnabled by remember { mutableStateOf(false) }
+    var selectedThemeId by remember(gameViewModel) {
+        mutableStateOf(
+            settingsState.lastThemeId.takeIf { id ->
+                gameViewModel.questionThemes.any { it.id == id }
+            } ?: gameViewModel.defaultQuestionThemeId
+        )
+    }
+    var roundCount by remember {
+        mutableIntStateOf(settingsState.lastRoundCount.takeIf { it in SUPPORTED_ROUND_COUNTS } ?: 5)
+    }
+    var timerEnabled by remember { mutableStateOf(settingsState.lastTimerEnabled) }
     var showDiscardConfirmation by remember { mutableStateOf(false) }
     var showClearHistoryConfirmation by remember { mutableStateOf(false) }
     var playerNames by remember {
@@ -129,9 +139,11 @@ private fun MillionaireTvRoot() {
     fun resetPlayerSetupForm() {
         val rememberedNames = settingsState.lastPlayerNames
         playerCount = rememberedPlayerCount(rememberedNames)
-        selectedThemeId = gameViewModel.defaultQuestionThemeId
-        roundCount = 5
-        timerEnabled = false
+        selectedThemeId = settingsState.lastThemeId.takeIf { id ->
+            gameViewModel.questionThemes.any { it.id == id }
+        } ?: gameViewModel.defaultQuestionThemeId
+        roundCount = settingsState.lastRoundCount.takeIf { it in SUPPORTED_ROUND_COUNTS } ?: 5
+        timerEnabled = settingsState.lastTimerEnabled
         playerNames = padPlayerNames(rememberedNames, defaultPlayerNames)
         playerSetupError = null
     }
@@ -372,7 +384,7 @@ private fun MillionaireTvRoot() {
                     }
 
                     playerSetupError = null
-                    settingsViewModel.setLastPlayerNames(selectedNames)
+                    settingsViewModel.rememberGameSetup(selectedNames, roundCount, timerEnabled, selectedThemeId)
                     gameViewModel.startGame(selectedNames, roundCount, timerEnabled, selectedThemeId)
                     if (gameViewModel.uiState.value.result != null) {
                         navController.navigate(AppRoutes.RESULTS) {
@@ -414,6 +426,16 @@ private fun MillionaireTvRoot() {
                     AnswerFeedback.TIMEOUT -> false
                     null -> null
                 }
+                val difficultyLabel = when (activeQuestion.difficulty) {
+                    Difficulty.EASY -> stringResource(id = R.string.difficulty_easy)
+                    Difficulty.MEDIUM -> stringResource(id = R.string.difficulty_medium)
+                    Difficulty.HARD -> stringResource(id = R.string.difficulty_hard)
+                }
+                val questionMetaLabel = stringResource(
+                    id = R.string.gameplay_question_meta,
+                    activeQuestion.category,
+                    difficultyLabel
+                )
 
                 val gameplayState = GameplayUiState(
                     roundLabel = activeSession.tieBreak?.let { tie ->
@@ -423,6 +445,11 @@ private fun MillionaireTvRoot() {
                         id = R.string.gameplay_turn,
                         activeSession.activePlayer.name
                     ),
+                    turnIntroLabel = stringResource(
+                        id = R.string.gameplay_turn_intro,
+                        activeSession.activePlayer.name
+                    ),
+                    isTurnIntroVisible = uiState.isTurnIntroVisible,
                     timerLabel = uiState.remainingTimerMs?.let {
                         stringResource(id = R.string.gameplay_timer, ((it + 999L) / 1000L).toInt())
                     },
@@ -468,6 +495,7 @@ private fun MillionaireTvRoot() {
                             continueLabel = stringResource(id = R.string.gameplay_advice_continue)
                         )
                     },
+                    questionMetaLabel = questionMetaLabel,
                     questionLabel = stringResource(
                         id = R.string.gameplay_question,
                         activeQuestion.textSv
@@ -523,6 +551,36 @@ private fun MillionaireTvRoot() {
             if (gameResult == null) {
                 Text(text = stringResource(id = R.string.results_empty_state))
             } else {
+                val stats = uiState.stats
+                val statLines = buildList {
+                    stats.longestStreak?.let { stat ->
+                        add(
+                            stringResource(
+                                id = R.string.results_stat_streak,
+                                stat.playerName,
+                                stat.bestStreak
+                            )
+                        )
+                    }
+                    stats.fastestAnswer?.let { stat ->
+                        val seconds = "%.1f".format(stat.elapsedMs / 1000.0).replace('.', ',')
+                        add(
+                            stringResource(
+                                id = R.string.results_stat_fastest,
+                                stat.playerName,
+                                seconds
+                            )
+                        )
+                    }
+                }
+                val rematchNames = uiState.session?.players?.map { it.name }
+                    ?: gameResult.rankedPlayers.map { it.name }
+                val rematchRounds = uiState.session?.maxRounds ?: 5
+                val rematchTimerEnabled = uiState.timerEnabled
+                val rematchThemeId = settingsState.lastThemeId.takeIf { id ->
+                    gameViewModel.questionThemes.any { it.id == id }
+                } ?: gameViewModel.defaultQuestionThemeId
+
                 val resultsState = ResultsUiState(
                     title = stringResource(id = R.string.results_title),
                     isTie = gameResult.isTie,
@@ -532,6 +590,8 @@ private fun MillionaireTvRoot() {
                         gameResult.winner?.name ?: "-"
                     ),
                     restartLabel = stringResource(id = R.string.results_restart),
+                    rematchLabel = stringResource(id = R.string.results_rematch),
+                    stats = statLines,
                     players = gameResult.rankedPlayers.map { player ->
                         ResultsPlayerUiState(
                             placement = gameResult.placementOf(player),
@@ -549,6 +609,22 @@ private fun MillionaireTvRoot() {
 
                 ResultsScreen(
                     state = resultsState,
+                    onRematch = {
+                        gameViewModel.startGame(
+                            playerNames = rematchNames,
+                            maxRounds = rematchRounds,
+                            timerEnabled = rematchTimerEnabled,
+                            themeId = rematchThemeId
+                        )
+                        if (gameViewModel.uiState.value.result != null) {
+                            navController.navigate(AppRoutes.RESULTS) { launchSingleTop = true }
+                        } else {
+                            navController.navigate(AppRoutes.GAMEPLAY) {
+                                popUpTo(AppRoutes.RESULTS) { inclusive = true }
+                                launchSingleTop = true
+                            }
+                        }
+                    },
                     onRestart = {
                         gameViewModel.restartGame()
                         resetPlayerSetupForm()

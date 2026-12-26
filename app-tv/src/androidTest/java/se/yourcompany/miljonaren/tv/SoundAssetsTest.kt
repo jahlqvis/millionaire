@@ -21,6 +21,7 @@ class SoundAssetsTest {
             "answer_wrong",
             "game_complete",
             "timer_tick",
+            "turn_start",
             "music_ambient"
         ).forEach { name ->
             assertNotEquals(0, context.resources.getIdentifier(name, "raw", context.packageName))

@@ -11,6 +11,21 @@ enum class AnswerFeedback {
     TIMEOUT
 }
 
+data class PlayerStreakStat(
+    val playerName: String,
+    val bestStreak: Int
+)
+
+data class FastestAnswerStat(
+    val playerName: String,
+    val elapsedMs: Long
+)
+
+data class GameStats(
+    val longestStreak: PlayerStreakStat? = null,
+    val fastestAnswer: FastestAnswerStat? = null
+)
+
 data class GameUiState(
     val session: GameSession? = null,
     val currentQuestion: Question? = null,
@@ -20,7 +35,9 @@ data class GameUiState(
     val answerLocked: Boolean = false,
     val timerEnabled: Boolean = false,
     val remainingTimerMs: Long? = null,
+    val isTurnIntroVisible: Boolean = false,
     val isPaused: Boolean = false,
     val advice: LifelineAdvice? = null,
-    val result: GameResult? = null
+    val result: GameResult? = null,
+    val stats: GameStats = GameStats()
 )

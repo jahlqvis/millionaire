@@ -42,6 +42,18 @@ class GamePreferences(context: Context) : GameSettingsStore {
             editor.apply()
         }
 
+    override var lastRoundCount: Int
+        get() = preferences.getInt("last_round_count", 5)
+        set(value) { preferences.edit().putInt("last_round_count", value).apply() }
+
+    override var lastTimerEnabled: Boolean
+        get() = preferences.getBoolean("last_timer_enabled", false)
+        set(value) { preferences.edit().putBoolean("last_timer_enabled", value).apply() }
+
+    override var lastThemeId: String
+        get() = preferences.getString("last_theme_id", "").orEmpty()
+        set(value) { preferences.edit().putString("last_theme_id", value).apply() }
+
     private companion object {
         const val MAX_PLAYER_NAMES = 4
     }

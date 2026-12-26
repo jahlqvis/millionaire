@@ -61,6 +61,8 @@ data class LifelineAdviceUiState(
 data class GameplayUiState(
     val roundLabel: String,
     val turnLabel: String,
+    val turnIntroLabel: String = turnLabel,
+    val isTurnIntroVisible: Boolean = false,
     val timerLabel: String?,
     val isTimerUrgent: Boolean = false,
     val players: List<GameplayPlayerUiState> = emptyList(),
@@ -71,6 +73,7 @@ data class GameplayUiState(
     val friendLabel: String,
     val isFriendAvailable: Boolean,
     val advice: LifelineAdviceUiState?,
+    val questionMetaLabel: String? = null,
     val questionLabel: String,
     val options: List<GameplayOptionUiState>,
     val answerFeedback: String?,
@@ -113,6 +116,20 @@ fun GameplayScreen(
         )
     }
     TvScreenScaffold {
+        if (state.isTurnIntroVisible) {
+            Box(
+                modifier = Modifier.fillMaxSize(),
+                contentAlignment = Alignment.Center
+            ) {
+                Text(
+                    text = state.turnIntroLabel,
+                    color = TvTheme.Accent,
+                    fontSize = 64.sp,
+                    fontWeight = FontWeight.Bold,
+                    textAlign = TextAlign.Center
+                )
+            }
+        } else {
         Column(
             modifier = Modifier.fillMaxSize(),
             verticalArrangement = Arrangement.spacedBy(8.dp)
@@ -188,15 +205,26 @@ fun GameplayScreen(
                 shape = RoundedCornerShape(18.dp),
                 modifier = Modifier.fillMaxWidth()
             ) {
-                Text(
-                    text = state.questionLabel,
-                    color = TvTheme.TextPrimary,
-                    fontSize = 24.sp,
-                    fontWeight = FontWeight.Bold,
+                Column(
                     modifier = Modifier
                         .fillMaxWidth()
                         .padding(horizontal = 18.dp, vertical = 10.dp)
-                )
+                ) {
+                    state.questionMetaLabel?.let { meta ->
+                        Text(
+                            text = meta,
+                            color = TvTheme.Accent,
+                            fontSize = 18.sp,
+                            fontWeight = FontWeight.SemiBold
+                        )
+                    }
+                    Text(
+                        text = state.questionLabel,
+                        color = TvTheme.TextPrimary,
+                        fontSize = 24.sp,
+                        fontWeight = FontWeight.Bold
+                    )
+                }
             }
 
             Column(
@@ -236,6 +264,7 @@ fun GameplayScreen(
                     isCorrect = state.isAnswerCorrect == true
                 )
             }
+        }
         }
     }
 }

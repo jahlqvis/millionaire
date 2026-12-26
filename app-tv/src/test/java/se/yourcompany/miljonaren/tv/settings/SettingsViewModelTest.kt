@@ -38,12 +38,24 @@ class SettingsViewModelTest {
     }
 
     @Test
-    fun setLastPlayerNames_persistsNames() = runTest {
+    fun rememberGameSetup_persistsNamesRoundsTimerAndTheme() = runTest {
         val store = FakeStore()
         val viewModel = SettingsViewModel(store, FakeHistory())
-        viewModel.setLastPlayerNames(listOf("Anna", "Bengt"))
+        viewModel.rememberGameSetup(
+            playerNames = listOf("Anna", "Bengt"),
+            roundCount = 10,
+            timerEnabled = true,
+            themeId = "general"
+        )
         assertEquals(listOf("Anna", "Bengt"), store.lastPlayerNames)
-        assertEquals(listOf("Anna", "Bengt"), viewModel.state.value.lastPlayerNames)
+        assertEquals(10, store.lastRoundCount)
+        assertTrue(store.lastTimerEnabled)
+        assertEquals("general", store.lastThemeId)
+        val state = viewModel.state.value
+        assertEquals(listOf("Anna", "Bengt"), state.lastPlayerNames)
+        assertEquals(10, state.lastRoundCount)
+        assertTrue(state.lastTimerEnabled)
+        assertEquals("general", state.lastThemeId)
     }
 
     @Test
@@ -66,6 +78,9 @@ class SettingsViewModelTest {
         override var soundEnabled = true
         override var musicEnabled = true
         override var lastPlayerNames: List<String> = emptyList()
+        override var lastRoundCount = 5
+        override var lastTimerEnabled = false
+        override var lastThemeId = ""
     }
 
     private class FakeHistory : GameHistoryRepository {
