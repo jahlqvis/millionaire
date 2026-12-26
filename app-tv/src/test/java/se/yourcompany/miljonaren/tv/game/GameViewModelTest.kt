@@ -180,6 +180,63 @@ class GameViewModelTest {
     }
 
     @Test
+    fun timeout_emitsTimeUpSound() = runTest {
+        val viewModel = createViewModel(questionCount = 6, answerRevealDelayMs = 1_000L)
+        val sounds = mutableListOf<SoundEffect>()
+        backgroundScope.launch(start = CoroutineStart.UNDISPATCHED) {
+            viewModel.audioEvents.collect { sounds.add(it) }
+        }
+        viewModel.startGame(listOf("Anna"), timerEnabled = true)
+        runCurrent()
+        advanceTimeBy(30_000L)
+        runCurrent()
+        assertEquals(AnswerFeedback.TIMEOUT, viewModel.uiState.value.answerFeedback)
+        assertTrue(sounds.contains(SoundEffect.TIME_UP))
+        assertFalse(sounds.contains(SoundEffect.ANSWER_WRONG))
+        viewModel.restartGame()
+    }
+
+    @Test
+    fun lifelineUse_emitsLifelineSound() = runTest {
+        val viewModel = createViewModel(questionCount = 6)
+        val sounds = mutableListOf<SoundEffect>()
+        backgroundScope.launch(start = CoroutineStart.UNDISPATCHED) {
+            viewModel.audioEvents.collect { sounds.add(it) }
+        }
+        viewModel.startGame(listOf("Anna"))
+        viewModel.useFiftyFifty()
+        runCurrent()
+        viewModel.useAdvice(LifelineType.AUDIENCE)
+        runCurrent()
+        assertEquals(2, sounds.count { it == SoundEffect.LIFELINE_USED })
+    }
+
+    @Test
+    fun timer_emitsUrgentTicksDuringFinalThreeSeconds() = runTest {
+        val viewModel = createViewModel(questionCount = 6, answerRevealDelayMs = 1_000L)
+        val sounds = mutableListOf<SoundEffect>()
+        backgroundScope.launch(start = CoroutineStart.UNDISPATCHED) {
+            viewModel.audioEvents.collect { sounds.add(it) }
+        }
+        viewModel.startGame(listOf("Anna"), timerEnabled = true)
+        runCurrent()
+
+        advanceTimeBy(26_000L)
+        runCurrent()
+        assertEquals(0, sounds.count { it == SoundEffect.TIMER_TICK_URGENT })
+        assertEquals(7, sounds.count { it == SoundEffect.TIMER_TICK })
+
+        advanceTimeBy(1_000L)
+        runCurrent()
+        assertEquals(1, sounds.count { it == SoundEffect.TIMER_TICK_URGENT })
+
+        advanceTimeBy(2_500L)
+        runCurrent()
+        assertEquals(6, sounds.count { it == SoundEffect.TIMER_TICK_URGENT })
+        viewModel.restartGame()
+    }
+
+    @Test
     fun turnIntro_isShownBeforeQuestionTimerStarts() = runTest {
         val viewModel = createViewModel(
             questionCount = 6,

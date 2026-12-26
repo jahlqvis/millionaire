@@ -20,12 +20,16 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalLifecycleOwner
 import androidx.compose.ui.res.stringResource
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.LifecycleEventObserver
 import androidx.lifecycle.viewmodel.compose.viewModel
 import androidx.navigation.compose.NavHost
 import androidx.navigation.compose.composable
 import androidx.navigation.compose.rememberNavController
 import kotlinx.coroutines.flow.collectLatest
+import se.yourcompany.miljonaren.core.audio.GameMusicTrack
 import se.yourcompany.miljonaren.core.audio.MediaPlayerGameMusicPlayer
 import se.yourcompany.miljonaren.core.audio.SoundPoolGameAudioPlayer
 import se.yourcompany.miljonaren.domain.model.Difficulty
@@ -82,6 +86,21 @@ class MainActivity : ComponentActivity() {
 private fun MillionaireTvRoot() {
     val navController = rememberNavController()
     val context = LocalContext.current
+    val lifecycleOwner = LocalLifecycleOwner.current
+    var appStarted by remember {
+        mutableStateOf(lifecycleOwner.lifecycle.currentState.isAtLeast(Lifecycle.State.STARTED))
+    }
+    DisposableEffect(lifecycleOwner) {
+        val observer = LifecycleEventObserver { _, event ->
+            when (event) {
+                Lifecycle.Event.ON_START, Lifecycle.Event.ON_RESUME -> appStarted = true
+                Lifecycle.Event.ON_STOP -> appStarted = false
+                else -> Unit
+            }
+        }
+        lifecycleOwner.lifecycle.addObserver(observer)
+        onDispose { lifecycleOwner.lifecycle.removeObserver(observer) }
+    }
     val gameViewModelFactory = remember(context) {
         GameViewModelFactory(context.applicationContext)
     }
@@ -104,10 +123,13 @@ private fun MillionaireTvRoot() {
     val historyState by historyViewModel.state.collectAsState()
     val settingsState by settingsViewModel.state.collectAsState()
     val soundEnabled by rememberUpdatedState(settingsState.soundEnabled)
-    val shouldPlayMusic = settingsState.musicEnabled &&
-        uiState.session != null &&
-        uiState.result == null &&
-        !uiState.isPaused
+    val shouldPlayMusic = settingsState.musicEnabled && appStarted && uiState.result == null
+    val musicTrack = if (uiState.session?.tieBreak != null) {
+        GameMusicTrack.TIEBREAK
+    } else {
+        GameMusicTrack.GAMEPLAY
+    }
+    val shouldDuckMusic = uiState.advice != null || uiState.answerLocked
     val defaultPlayerNames = listOf(
         stringResource(id = R.string.default_player_name, 1),
         stringResource(id = R.string.default_player_name, 2),
@@ -183,6 +205,14 @@ private fun MillionaireTvRoot() {
 
     LaunchedEffect(shouldPlayMusic) {
         if (shouldPlayMusic) musicPlayer.start() else musicPlayer.stop()
+    }
+
+    LaunchedEffect(musicTrack) {
+        musicPlayer.setTrack(musicTrack)
+    }
+
+    LaunchedEffect(shouldDuckMusic) {
+        musicPlayer.setDucked(shouldDuckMusic)
     }
 
     LaunchedEffect(gameViewModel) {

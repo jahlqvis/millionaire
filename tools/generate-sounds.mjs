@@ -1,4 +1,4 @@
-// Generate original, short PCM effects and a seamless ambient loop without third-party audio assets.
+// Generate original, short PCM effects and seamless chiptune music loops without third-party audio assets.
 // Run from any directory with: node tools/generate-sounds.mjs
 import { mkdirSync, writeFileSync } from "node:fs";
 import { dirname, resolve } from "node:path";
@@ -11,9 +11,69 @@ const effects = {
   answer_selected: [[740, 0.09]],
   answer_correct: [[660, 0.10], [880, 0.16]],
   answer_wrong: [[330, 0.14], [220, 0.20]],
-  game_complete: [[523.25, 0.12], [659.25, 0.12], [783.99, 0.12], [1046.5, 0.28]],
+  game_complete: [[523.25, 0.10], [659.25, 0.10], [783.99, 0.10], [1046.5, 0.14], [1318.5, 0.16], [1568, 0.24]],
   timer_tick: [[1175, 0.045]],
+  timer_tick_urgent: [[1568, 0.05]],
   turn_start: [[523.25, 0.08], [659.25, 0.10]],
+  time_up: [[392, 0.12], [311.13, 0.14], [233.08, 0.24]],
+  lifeline_used: [[880, 0.06], [1175, 0.06], [1568, 0.12]],
+};
+
+const PITCH = {
+  A4: 69, B4: 71,
+  C5: 72, D5: 74, E5: 76, F5: 77, G5: 79, A5: 81, B5: 83, C6: 84, D6: 86,
+};
+const BASS_BY_CHORD = {
+  C: [48, 55, 48, 55],
+  G: [43, 50, 43, 50],
+  Am: [45, 52, 45, 52],
+  F: [41, 48, 41, 48],
+};
+const ARP_BY_CHORD = {
+  C: [60, 64, 67, 72],
+  G: [55, 59, 62, 67],
+  Am: [57, 60, 64, 69],
+  F: [53, 57, 60, 65],
+};
+
+// ~30 s happy loop in C major at 126 BPM (A section + variation).
+const GAMEPLAY_TUNE = {
+  bpm: 126, // 22050 * 60 / 126 = 10500 samples per beat exactly
+  chords: ["C", "G", "Am", "F", "C", "G", "F", "G", "C", "Am", "F", "G", "C", "Am", "F", "G"],
+  melody: [
+    [["E5", 1], ["G5", 1], ["C6", 1], ["G5", 1], ["E5", 1], ["D5", 1], ["C5", 1], ["D5", 1]],
+    [["D5", 1], ["G5", 1], ["B5", 1], ["A5", 1], ["G5", 1], ["D5", 1], ["B4", 1], ["D5", 1]],
+    [["C5", 1], ["E5", 1], ["A5", 1], ["E5", 1], ["C5", 1], ["E5", 1], ["A5", 1], ["G5", 1]],
+    [["F5", 1], ["A5", 1], ["C6", 1], ["A5", 1], ["F5", 1], ["E5", 1], ["F5", 1], ["A5", 1]],
+    [["G5", 1], ["E5", 1], ["C5", 1], ["E5", 1], ["G5", 1], ["A5", 1], ["G5", 1], ["E5", 1]],
+    [["D5", 1], ["E5", 1], ["G5", 1], ["B5", 1], ["A5", 1], ["G5", 1], ["E5", 1], ["D5", 1]],
+    [["C5", 1], ["F5", 1], ["A5", 1], ["C6", 1], ["A5", 1], ["G5", 1], ["F5", 1], ["E5", 1]],
+    [["D5", 1], ["G5", 1], ["B5", 1], ["D5", 1], ["B5", 1], ["A5", 1], ["G5", 2]],
+    [["C5", 1], ["E5", 1], ["G5", 1], ["C6", 1], ["B5", 1], ["G5", 1], ["E5", 1], ["G5", 1]],
+    [["A5", 1], ["C6", 1], ["E5", 1], ["A5", 1], ["G5", 1], ["E5", 1], ["C5", 1], ["E5", 1]],
+    [["F5", 1], ["A5", 1], ["C6", 1], ["F5", 1], ["E5", 1], ["C5", 1], ["A4", 1], ["C5", 1]],
+    [["B4", 1], ["D5", 1], ["G5", 1], ["B5", 1], ["A5", 1], ["G5", 1], ["D5", 1], ["B4", 1]],
+    [["E5", 1], ["G5", 1], ["C6", 1], ["E5", 1], ["G5", 1], ["C6", 1], ["E5", 1], ["G5", 1]],
+    [["A5", 1], ["G5", 1], ["E5", 1], ["C5", 1], ["D5", 1], ["E5", 1], ["G5", 1], ["E5", 1]],
+    [["F5", 1], ["E5", 1], ["D5", 1], ["A4", 1], ["C5", 1], ["F5", 1], ["A5", 1], ["C6", 1]],
+    [["B5", 1], ["A5", 1], ["G5", 1], ["D5", 1], ["B5", 1], ["A5", 1], ["G5", 2]],
+  ],
+};
+
+// ~13 s faster, slightly tenser loop in A minor at 150 BPM for tie-breakers.
+const TIEBREAK_TUNE = {
+  bpm: 150, // 22050 * 60 / 150 = 8820 samples per beat exactly
+  chords: ["Am", "F", "C", "G", "Am", "F", "G", "G"],
+  melody: [
+    [["A5", 1], ["E5", 1], ["C5", 1], ["E5", 1], ["A5", 1], ["B5", 1], ["C6", 1], ["B5", 1]],
+    [["A5", 1], ["F5", 1], ["C5", 1], ["F5", 1], ["A5", 1], ["G5", 1], ["F5", 1], ["E5", 1]],
+    [["G5", 1], ["E5", 1], ["C5", 1], ["E5", 1], ["G5", 1], ["A5", 1], ["G5", 1], ["E5", 1]],
+    [["D5", 1], ["G5", 1], ["B5", 1], ["A5", 1], ["G5", 1], ["D5", 1], ["B4", 1], ["D5", 1]],
+    [["C5", 1], ["E5", 1], ["A5", 1], ["C6", 1], ["B5", 1], ["A5", 1], ["E5", 1], ["A5", 1]],
+    [["F5", 1], ["A5", 1], ["C6", 1], ["A5", 1], ["G5", 1], ["F5", 1], ["E5", 1], ["F5", 1]],
+    [["G5", 1], ["B5", 1], ["D6", 1], ["B5", 1], ["A5", 1], ["G5", 1], ["E5", 1], ["D5", 1]],
+    [["G5", 1], ["B5", 1], ["A5", 1], ["G5", 1], ["E5", 1], ["D5", 1], ["G5", 1], ["B5", 1]],
+  ],
 };
 
 function encodeWav(samples) {
@@ -49,48 +109,17 @@ function effectSamples(notes) {
   return samples;
 }
 
-// Seamless ~15-second happy 8-bit chiptune loop in C major at 126 BPM.
 // Notes are quantized to whole sixteenth notes so the loop length is an exact number
-// of samples and loops without drift; the last bar resolves back into bar 1.
-function chiptuneLoopSamples() {
-  const bpm = 126; // 22050 * 60 / 126 = 10500 samples per beat exactly
-  const samplesPerBeat = (sampleRate * 60) / bpm;
+// of samples and loops without drift.
+function chiptuneLoopSamples(tune) {
+  const samplesPerBeat = (sampleRate * 60) / tune.bpm;
   const samplesPerEighth = samplesPerBeat / 2;
   const samplesPerSixteenth = samplesPerBeat / 4;
-  const bars = 8;
   const samplesPerBar = samplesPerBeat * 4;
+  const bars = tune.melody.length;
   const total = samplesPerBar * bars;
   const mix = new Float64Array(total);
-
-  const pitch = {
-    B4: 71,
-    C5: 72, D5: 74, E5: 76, F5: 77, G5: 79, A5: 81, B5: 83, C6: 84,
-  };
   const frequencyOf = (midi) => 440 * Math.pow(2, (midi - 69) / 12);
-
-  const melody = [
-    [["E5", 1], ["G5", 1], ["C6", 1], ["G5", 1], ["E5", 1], ["D5", 1], ["C5", 1], ["D5", 1]],
-    [["D5", 1], ["G5", 1], ["B5", 1], ["A5", 1], ["G5", 1], ["D5", 1], ["B4", 1], ["D5", 1]],
-    [["C5", 1], ["E5", 1], ["A5", 1], ["E5", 1], ["C5", 1], ["E5", 1], ["A5", 1], ["G5", 1]],
-    [["F5", 1], ["A5", 1], ["C6", 1], ["A5", 1], ["F5", 1], ["E5", 1], ["F5", 1], ["A5", 1]],
-    [["G5", 1], ["E5", 1], ["C5", 1], ["E5", 1], ["G5", 1], ["A5", 1], ["G5", 1], ["E5", 1]],
-    [["D5", 1], ["E5", 1], ["G5", 1], ["B5", 1], ["A5", 1], ["G5", 1], ["E5", 1], ["D5", 1]],
-    [["C5", 1], ["F5", 1], ["A5", 1], ["C6", 1], ["A5", 1], ["G5", 1], ["F5", 1], ["E5", 1]],
-    [["D5", 1], ["G5", 1], ["B5", 1], ["D5", 1], ["B5", 1], ["A5", 1], ["G5", 2]],
-  ];
-  const chords = ["C", "G", "Am", "F", "C", "G", "F", "G"];
-  const bassByChord = {
-    C: [48, 55, 48, 55],
-    G: [43, 50, 43, 50],
-    Am: [45, 52, 45, 52],
-    F: [41, 48, 41, 48],
-  };
-  const arpByChord = {
-    C: [60, 64, 67, 72],
-    G: [55, 59, 62, 67],
-    Am: [57, 60, 64, 69],
-    F: [53, 57, 60, 65],
-  };
 
   const addTone = (start, duration, midi, amplitude, waveform, duty = 0.5, release = 0.025) => {
     const end = Math.min(total, start + duration);
@@ -133,19 +162,19 @@ function chiptuneLoopSamples() {
     const barStart = bar * samplesPerBar;
 
     let melodyCursor = barStart;
-    for (const [name, eighths] of melody[bar]) {
+    for (const [name, eighths] of tune.melody[bar]) {
       const duration = eighths * samplesPerEighth;
-      addTone(melodyCursor, duration, pitch[name], 0.30, "square", 0.25, 0.03);
+      addTone(melodyCursor, duration, PITCH[name], 0.30, "square", 0.25, 0.03);
       melodyCursor += duration;
     }
 
-    const chord = chords[bar];
-    const bass = bassByChord[chord];
+    const chord = tune.chords[bar];
+    const bass = BASS_BY_CHORD[chord];
     for (let beat = 0; beat < 4; beat++) {
       addTone(barStart + beat * samplesPerBeat, samplesPerBeat, bass[beat], 0.40, "triangle", 0.5, 0.03);
     }
 
-    const arp = arpByChord[chord];
+    const arp = ARP_BY_CHORD[chord];
     for (let step = 0; step < 16; step++) {
       addTone(
         barStart + step * samplesPerSixteenth,
@@ -182,4 +211,5 @@ mkdirSync(output, { recursive: true });
 for (const [name, notes] of Object.entries(effects)) {
   writeFileSync(resolve(output, `${name}.wav`), encodeWav(effectSamples(notes)));
 }
-writeFileSync(resolve(output, "music_ambient.wav"), encodeWav(chiptuneLoopSamples()));
+writeFileSync(resolve(output, "music_ambient.wav"), encodeWav(chiptuneLoopSamples(GAMEPLAY_TUNE)));
+writeFileSync(resolve(output, "music_tiebreak.wav"), encodeWav(chiptuneLoopSamples(TIEBREAK_TUNE)));

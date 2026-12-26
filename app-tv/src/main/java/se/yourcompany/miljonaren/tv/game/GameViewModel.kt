@@ -42,6 +42,8 @@ class GameViewModel(
     private val answerRevealDelayMs: Long = 5000L,
     private val questionTimeLimitMs: Long = 30_000L,
     private val timerTickWindowMs: Long = 10_000L,
+    private val urgentTimerWindowMs: Long = 3_000L,
+    private val urgentTickStepMs: Long = 500L,
     private val turnIntroDelayMs: Long = 1500L,
     private val clockMs: () -> Long = { System.currentTimeMillis() }
 ) : ViewModel() {
@@ -125,6 +127,7 @@ class GameViewModel(
                 remainingOptionIds = result.remainingOptionIds
             )
         }
+        _audioEvents.tryEmit(SoundEffect.LIFELINE_USED)
     }
 
     fun useAdvice(type: LifelineType) {
@@ -137,6 +140,7 @@ class GameViewModel(
         }.getOrNull() ?: return
         timerJob?.cancel()
         _uiState.update { it.copy(session = result.updatedSession, advice = result.advice) }
+        _audioEvents.tryEmit(SoundEffect.LIFELINE_USED)
     }
 
     fun dismissAdvice() {
@@ -199,7 +203,11 @@ class GameViewModel(
         }
 
         _audioEvents.tryEmit(
-            if (evaluated.isCorrect) SoundEffect.ANSWER_CORRECT else SoundEffect.ANSWER_WRONG
+            when {
+                selectedOptionId == null -> SoundEffect.TIME_UP
+                evaluated.isCorrect -> SoundEffect.ANSWER_CORRECT
+                else -> SoundEffect.ANSWER_WRONG
+            }
         )
 
         revealRemainingMs = answerRevealDelayMs
@@ -236,10 +244,18 @@ class GameViewModel(
                 delay(step)
                 left -= step
                 _uiState.update { it.copy(remainingTimerMs = left) }
-                val secondsLeft = ((left + 999L) / 1000L).toInt()
-                if (left <= timerTickWindowMs && secondsLeft != lastTickSecond) {
-                    lastTickSecond = secondsLeft
-                    _audioEvents.tryEmit(SoundEffect.TIMER_TICK)
+                if (left <= timerTickWindowMs) {
+                    if (left <= urgentTimerWindowMs) {
+                        if (left > 0L && left % urgentTickStepMs == 0L) {
+                            _audioEvents.tryEmit(SoundEffect.TIMER_TICK_URGENT)
+                        }
+                    } else {
+                        val secondsLeft = ((left + 999L) / 1000L).toInt()
+                        if (secondsLeft != lastTickSecond) {
+                            lastTickSecond = secondsLeft
+                            _audioEvents.tryEmit(SoundEffect.TIMER_TICK)
+                        }
+                    }
                 }
             }
             submitAnswerOrTimeout(null)
