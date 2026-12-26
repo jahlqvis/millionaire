@@ -1,6 +1,6 @@
 # Product Specification: Miljonaren TV
 
-This document captures the agreed product vision and requirements. As of 0.11.0 the core first-release scope below is implemented, with 600 reviewed questions in the default **Blandat** pack; additional themed packs remain a future content extension.
+This document captures the agreed product vision and requirements. As of 0.12.0 the core first-release scope below is implemented, with 600 reviewed questions in the default **Blandat** pack; additional themed packs remain a future content extension.
 
 ## Vision and audience
 
@@ -10,6 +10,7 @@ Miljonaren TV is a Swedish, family-friendly party quiz for friends and family pl
 
 - Support 1–4 players, including solo play. Players share the TV remote and take individual turns.
 - At setup, the host chooses 3, 5 or 10 rounds; default to 5. Each player gets one question per round and the same number of turns.
+- At setup, the host can shuffle the player turn order; the order is saved with the remembered setup.
 - At setup, the host chooses one bundled question theme for the whole game. The existing mixed questions are the default theme.
 - A standard game should target 10–15 minutes. Longer configurations, especially 10 rounds, may take longer.
 - Award one point for a correct answer and no points for an incorrect answer or timeout. Do not penalize mistakes.
@@ -19,9 +20,10 @@ Miljonaren TV is a Swedish, family-friendly party quiz for friends and family pl
 ### Pause and resume
 
 - Pressing Back during a game pauses it and returns to the main menu, where an option to resume is available.
+- The main menu shows a paused-game summary with the theme, round and current scores while a game is paused.
 - Resume returns to the same game state. Timers and answer-feedback countdowns do not advance while the game is paused.
-- Starting a new game while one is paused requires confirmation before discarding the paused game.
-- The paused game is saved locally and restored as paused after process death or app restart (implemented in 0.10.0).
+- Discarding a paused game requires the explicit **Avsluta spel** action and confirmation; the paused state is not discarded accidentally when starting a new game.
+- The paused game is saved locally and restored as paused after process death or app restart (implemented in 0.10.0; theme restore added in 0.12.0).
 
 ### Optional timer
 
@@ -62,6 +64,7 @@ Audience and friend suggestions should each be correct approximately 80% of the 
 ## Results, history and audio
 
 - Show the winner or shared winners and the players' scores at the end of a game.
+- After a game, provide a review of missed questions grouped by player, showing each player's answer (or timeout) and the correct answer.
 - Store recent completed games locally, including player names, scores and placements, and make them available in the history screen.
 - Make the history retention limit configurable in settings, with a default of 100 games. Players can clear their game history.
 - Track question use separately from displayed game history, so clearing history or changing its retention limit does not inadvertently reset repeat avoidance.

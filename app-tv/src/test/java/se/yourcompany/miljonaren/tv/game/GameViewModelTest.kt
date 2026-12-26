@@ -590,6 +590,7 @@ class GameViewModelTest {
         )
         val state = restored.uiState.value
         assertTrue(state.isPaused)
+        assertEquals("general", state.themeId)
         assertEquals("Fråga 1", state.currentQuestion?.textSv)
         assertEquals(28_000L, state.remainingTimerMs)
         assertEquals(3, state.session?.maxRounds)
@@ -681,6 +682,123 @@ class GameViewModelTest {
         val viewModel = createViewModel(questionCount = 6, savedGameStore = store)
         assertNull(viewModel.uiState.value.session)
         assertTrue(cleared)
+    }
+
+    @Test
+    fun questionOutcomes_recordCorrectAndWrongAnswersForReview() = runTest {
+        val viewModel = createViewModel(questionCount = 6, answerRevealDelayMs = 0L)
+        viewModel.startGame(listOf("Anna", "Bengt"), maxRounds = 3)
+
+        viewModel.submitAnswer("A")
+        advanceUntilIdle()
+        viewModel.submitAnswer("B")
+        advanceUntilIdle()
+        viewModel.submitAnswer("A")
+        advanceUntilIdle()
+        viewModel.submitAnswer("A")
+        advanceUntilIdle()
+        viewModel.submitAnswer("B")
+        advanceUntilIdle()
+        viewModel.submitAnswer("A")
+        advanceUntilIdle()
+
+        val state = viewModel.uiState.value
+        assertNotNull(state.result)
+        val outcomes = state.stats.questionOutcomes
+        assertEquals(6, outcomes.size)
+        assertEquals(listOf(true, false, true, true, false, true), outcomes.map { it.isCorrect })
+
+        val first = outcomes.first()
+        assertEquals("Anna", first.playerName)
+        assertEquals("q1", first.questionId)
+        assertEquals("Fråga 1", first.questionText)
+        assertEquals("Test", first.category)
+        assertEquals("A", first.selectedOptionId)
+        assertEquals("Alternativ A", first.selectedAnswerText)
+        assertEquals("A", first.correctOptionId)
+        assertEquals("Alternativ A", first.correctAnswerText)
+        assertFalse(first.isTimeout)
+
+        val wrong = outcomes[1]
+        assertEquals("Bengt", wrong.playerName)
+        assertEquals("B", wrong.selectedOptionId)
+        assertEquals("Alternativ B", wrong.selectedAnswerText)
+        assertFalse(wrong.isCorrect)
+    }
+
+    @Test
+    fun timeoutOutcome_recordsTimeoutWithoutSelectedAnswer() = runTest {
+        val viewModel = createViewModel(questionCount = 3, answerRevealDelayMs = 0L)
+        viewModel.startGame(listOf("Anna"), maxRounds = 3, timerEnabled = true)
+        repeat(3) {
+            advanceTimeBy(30_000L)
+            runCurrent()
+        }
+
+        val state = viewModel.uiState.value
+        assertNotNull(state.result)
+        val outcomes = state.stats.questionOutcomes
+        assertEquals(3, outcomes.size)
+        assertTrue(outcomes.all { it.isTimeout && !it.isCorrect })
+        assertTrue(outcomes.all { it.selectedOptionId == null && it.selectedAnswerText == null })
+        assertTrue(outcomes.all { it.correctAnswerText == "Alternativ A" })
+        viewModel.restartGame()
+    }
+
+    @Test
+    fun pausedSnapshot_restoresThemeAndQuestionOutcomes() = runTest {
+        class ThemeRepository : QuestionRepository {
+            var selected = "general"
+            override fun getQuestionThemes() = listOf(
+                QuestionTheme("general", "Blandat"),
+                QuestionTheme("space", "Rymden")
+            )
+            override fun selectQuestionTheme(themeId: String) {
+                require(themeId == "general" || themeId == "space")
+                selected = themeId
+            }
+            override fun getNextUnusedQuestion(askedIds: Set<String>): Question {
+                val index = askedIds.size + 1
+                return Question(
+                    id = "$selected-q$index",
+                    textSv = "Fråga $index",
+                    options = listOf("A", "B", "C", "D").map { AnswerOption(it, "Alternativ $it") },
+                    correctOptionId = "A",
+                    category = "Test",
+                    difficulty = Difficulty.EASY
+                )
+            }
+        }
+
+        val store = InMemorySavedGameStore()
+        val firstRepository = ThemeRepository()
+        val first = GameViewModel(
+            getNextQuestionUseCase = GetNextQuestionUseCase(firstRepository),
+            answerRevealDelayMs = 5_000L,
+            turnIntroDelayMs = 0L,
+            savedGameStore = store
+        )
+        first.startGame(listOf("Anna", "Bengt"), maxRounds = 3, themeId = "space")
+        first.submitAnswer("B")
+        first.pauseGame()
+        assertEquals("space", first.uiState.value.themeId)
+        assertEquals(1, store.load()?.stats?.questionOutcomes?.size)
+
+        val restoredRepository = ThemeRepository()
+        val restored = GameViewModel(
+            getNextQuestionUseCase = GetNextQuestionUseCase(restoredRepository),
+            answerRevealDelayMs = 5_000L,
+            turnIntroDelayMs = 0L,
+            savedGameStore = store
+        )
+        val state = restored.uiState.value
+        assertEquals("space", restoredRepository.selected)
+        assertEquals("space", state.themeId)
+        assertTrue(state.isPaused)
+        assertEquals(1, state.stats.questionOutcomes.size)
+        assertEquals("space-q1", state.stats.questionOutcomes.single().questionId)
+        assertFalse(state.stats.questionOutcomes.single().isCorrect)
+        restored.restartGame()
     }
 
     private fun createViewModel(

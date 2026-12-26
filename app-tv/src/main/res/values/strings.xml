@@ -6,12 +6,13 @@
     <string name="home_history">Historik</string>
     <string name="home_settings">Inställningar</string>
     <string name="home_resume">Fortsätt spel</string>
+    <string name="home_paused_summary">%1$s · %2$s</string>
+    <string name="home_quit_game">Avsluta spel</string>
     <string name="home_report_question">Rapportera frågan</string>
     <string name="home_question_flagged">Frågan är markerad.</string>
     <string name="home_question_already_flagged">Frågan är redan markerad.</string>
-    <string name="home_discard_title">Avsluta pausat spel?</string>
-    <string name="home_discard_message">Det pausade spelet försvinner om du startar ett nytt.</string>
-    <string name="home_discard_confirm">Starta nytt spel</string>
+    <string name="home_discard_title">Avsluta pågående spel?</string>
+    <string name="home_discard_message">Det pågående spelet avslutas och poängen sparas inte.</string>
     <string name="home_discard_cancel">Avbryt</string>
     <string name="home_subtitle">Svenskt frågespel för TV</string>
 
@@ -24,6 +25,7 @@
     <string name="player_setup_known_players">Tidigare spelare</string>
     <string name="player_setup_add_player">Ny spelare</string>
     <string name="player_setup_remove_player">Ta bort</string>
+    <string name="player_setup_shuffle_order">Slumpa spelarordning</string>
     <string name="player_setup_player_label">Spelare %1$d</string>
     <string name="player_setup_back">Tillbaka</string>
     <string name="player_setup_start">Starta spel</string>
@@ -71,7 +73,16 @@
     <string name="results_stat_streak">Längsta streak: %1$s (%2$d i rad)</string>
     <string name="results_stat_fastest">Snabbast svar: %1$s (%2$s s)</string>
     <string name="results_restart">Till startsidan</string>
+    <string name="results_review">Granska frågor</string>
     <string name="results_empty_state">Inget resultat</string>
+
+    <string name="results_review_title">Frågegenomgång</string>
+    <string name="results_review_back">Tillbaka</string>
+    <string name="results_review_empty">Inga missade frågor</string>
+    <string name="results_review_player" tools:ignore="PluralsCandidate">%1$s · %2$d missade frågor</string>
+    <string name="results_review_your_answer">Ditt svar: %1$s</string>
+    <string name="results_review_timeout">Inget svar (tiden tog slut)</string>
+    <string name="results_review_correct_answer">Rätt svar: %1$s</string>
 
     <string name="history_title">Spelhistorik</string>
     <string name="history_back">Tillbaka</string>

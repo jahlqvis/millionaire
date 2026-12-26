@@ -6,6 +6,7 @@
 -keep class se.yourcompany.miljonaren.domain.usecase.LifelineAdvice { *; }
 -keep class se.yourcompany.miljonaren.tv.game.SavedGame { *; }
 -keep class se.yourcompany.miljonaren.tv.game.SavedGameStats { *; }
+-keep class se.yourcompany.miljonaren.tv.game.QuestionOutcome { *; }
 
 -keepclassmembers,allowobfuscation class * {
     @com.google.gson.annotations.SerializedName <fields>;

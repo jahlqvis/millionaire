@@ -50,7 +50,7 @@ class AppSmokeTest {
         composeRule.onNodeWithText("50/50").assertExists()
         composeRule.runOnIdle { composeRule.activity.onBackPressedDispatcher.onBackPressed() }
         composeRule.onNodeWithText("Fortsätt spel").assertExists()
-        composeRule.onNodeWithText("Starta spel").performClick()
+        composeRule.onNodeWithText("Avsluta spel").assertExists().performClick()
         composeRule.onNodeWithText("Avbryt").performClick()
         composeRule.onNodeWithText("Fortsätt spel").performClick()
         waitForGameplay()

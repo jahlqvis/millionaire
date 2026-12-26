@@ -11,12 +11,14 @@ data class SavedGameStats(
     val bestStreaks: Map<String, Int> = emptyMap(),
     val fastestAnswerMs: Long? = null,
     val fastestAnswerPlayerName: String? = null,
-    val revealRemainingMs: Long = 0L
+    val revealRemainingMs: Long = 0L,
+    val questionOutcomes: List<QuestionOutcome>? = null
 )
 
 data class SavedGame(
     val session: GameSession,
     val currentQuestion: Question,
+    val themeId: String? = null,
     val remainingOptionIds: Set<String>? = null,
     val selectedOptionId: String? = null,
     val answerFeedback: String? = null,
@@ -24,7 +26,7 @@ data class SavedGame(
     val timerEnabled: Boolean = false,
     val remainingTimerMs: Long? = null,
     val advice: LifelineAdvice? = null,
-    val stats: SavedGameStats = SavedGameStats()
+    val stats: SavedGameStats? = SavedGameStats()
 )
 
 interface SavedGameStore {

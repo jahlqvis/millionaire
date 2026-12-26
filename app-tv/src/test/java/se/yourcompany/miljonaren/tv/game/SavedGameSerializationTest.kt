@@ -35,6 +35,7 @@ class SavedGameSerializationTest {
         val game = SavedGame(
             session = session,
             currentQuestion = question,
+            themeId = "general",
             remainingOptionIds = setOf("A", "B"),
             selectedOptionId = "A",
             answerFeedback = AnswerFeedback.CORRECT.name,
@@ -52,7 +53,22 @@ class SavedGameSerializationTest {
                 bestStreaks = mapOf("p1" to 3),
                 fastestAnswerMs = 1_200L,
                 fastestAnswerPlayerName = "Anna",
-                revealRemainingMs = 4_000L
+                revealRemainingMs = 4_000L,
+                questionOutcomes = listOf(
+                    QuestionOutcome(
+                        playerId = "p1",
+                        playerName = "Anna",
+                        questionId = "q001",
+                        questionText = "Vad är huvudstaden i Sverige?",
+                        category = "Geografi",
+                        selectedOptionId = "A",
+                        selectedAnswerText = "Stockholm",
+                        correctOptionId = "A",
+                        correctAnswerText = "Stockholm",
+                        isCorrect = true,
+                        isTimeout = false
+                    )
+                )
             )
         )
 
@@ -61,5 +77,42 @@ class SavedGameSerializationTest {
         val restored = gson.fromJson(json, SavedGame::class.java)
 
         assertEquals(game, restored)
+    }
+
+    @Test
+    fun savedGameWithoutNewFields_restoresWithLegacyDefaults() {
+        val legacyJson = """
+            {
+              "session": {
+                "id": "s1",
+                "players": [{"id":"p1","name":"Anna","score":0}],
+                "currentPlayerIndex": 0,
+                "currentRound": 1,
+                "maxRounds": 3,
+                "askedQuestionIds": ["q1"],
+                "currentQuestionId": "q1",
+                "usedLifelinesByPlayer": {},
+                "status": "IN_PROGRESS"
+              },
+              "currentQuestion": {
+                "id": "q1",
+                "textSv": "Fråga?",
+                "options": [
+                  {"id":"A","textSv":"A"},
+                  {"id":"B","textSv":"B"},
+                  {"id":"C","textSv":"C"},
+                  {"id":"D","textSv":"D"}
+                ],
+                "correctOptionId": "A",
+                "category": "Test",
+                "difficulty": "EASY"
+              }
+            }
+        """.trimIndent()
+
+        val restored = Gson().fromJson(legacyJson, SavedGame::class.java)
+
+        assertEquals(null, restored.themeId)
+        assertEquals(null, restored.stats)
     }
 }

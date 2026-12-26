@@ -3,6 +3,7 @@ package se.yourcompany.miljonaren.tv
 import android.os.Bundle
 import java.text.DateFormat
 import java.util.Date
+import kotlin.random.Random
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
 import androidx.activity.compose.BackHandler
@@ -57,6 +58,10 @@ import se.yourcompany.miljonaren.feature.playersetup.PlayerSetupUiState
 import se.yourcompany.miljonaren.feature.playersetup.QuestionThemeUiState
 import se.yourcompany.miljonaren.feature.playersetup.PlayerSetupScreen
 import se.yourcompany.miljonaren.feature.results.ResultsPlayerUiState
+import se.yourcompany.miljonaren.feature.results.ResultsReviewItemUiState
+import se.yourcompany.miljonaren.feature.results.ResultsReviewPlayerUiState
+import se.yourcompany.miljonaren.feature.results.ResultsReviewScreen
+import se.yourcompany.miljonaren.feature.results.ResultsReviewUiState
 import se.yourcompany.miljonaren.feature.results.ResultsScreen
 import se.yourcompany.miljonaren.feature.results.ResultsUiState
 import se.yourcompany.miljonaren.feature.settings.SettingsScreen
@@ -74,6 +79,11 @@ private const val QUESTION_TIME_LIMIT_MS = 30_000L
 
 private fun initialPlayerNames(remembered: List<String>, defaults: List<String>): List<String> =
     if (remembered.isNotEmpty()) remembered.take(4) else defaults.take(2)
+
+internal fun shuffledPlayerOrder(
+    playerNames: List<String>,
+    random: Random = Random.Default
+): List<String> = playerNames.shuffled(random)
 
 class MainActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
@@ -224,7 +234,8 @@ private fun MillionaireTvRoot() {
         knownPlayersLabel = stringResource(id = R.string.player_setup_known_players),
         knownPlayers = knownPlayerChips,
         addPlayerLabel = stringResource(id = R.string.player_setup_add_player),
-        removePlayerLabel = stringResource(id = R.string.player_setup_remove_player)
+        removePlayerLabel = stringResource(id = R.string.player_setup_remove_player),
+        shuffleOrderLabel = stringResource(id = R.string.player_setup_shuffle_order)
     )
 
     DisposableEffect(audioPlayer) {
@@ -280,8 +291,7 @@ private fun MillionaireTvRoot() {
                     showDiscardConfirmation = false
                     flaggedQuestionFeedback = null
                     gameViewModel.restartGame()
-                    openPlayerSetup()
-                }) { Text(stringResource(id = R.string.home_discard_confirm)) }
+                }) { Text(stringResource(id = R.string.home_quit_game)) }
             },
             dismissButton = {
                 TextButton(
@@ -344,24 +354,45 @@ private fun MillionaireTvRoot() {
     ) {
         composable(AppRoutes.HOME) {
             val pausedQuestion = uiState.currentQuestion
+            val pausedSession = uiState.session
             val questionFlaggedMessage = stringResource(id = R.string.home_question_flagged)
             val questionAlreadyFlaggedMessage = stringResource(id = R.string.home_question_already_flagged)
+            val pausedThemeName = uiState.themeId?.let { id ->
+                gameViewModel.questionThemes.firstOrNull { it.id == id }?.nameSv
+            } ?: gameViewModel.questionThemes.firstOrNull { it.id == gameViewModel.defaultQuestionThemeId }?.nameSv
+            val pausedRoundLabel = pausedSession?.let { session ->
+                val tieBreak = session.tieBreak
+                if (tieBreak != null) {
+                    stringResource(id = R.string.gameplay_tiebreak_round, tieBreak.round)
+                } else {
+                    stringResource(id = R.string.gameplay_round, session.currentRound, session.maxRounds)
+                }
+            }
+            val pausedSummary = if (uiState.isPaused && pausedThemeName != null && pausedRoundLabel != null) {
+                stringResource(id = R.string.home_paused_summary, pausedThemeName, pausedRoundLabel)
+            } else null
+            val pausedScores = if (uiState.isPaused && pausedSession != null) {
+                pausedSession.players.map { player ->
+                    stringResource(id = R.string.gameplay_player_score, player.name, player.score)
+                }.joinToString(" · ")
+            } else null
             HomeScreen(
                 state = HomeUiState(
                     title = stringResource(id = R.string.app_name),
                     subtitle = stringResource(id = R.string.home_subtitle),
-                    primaryActionLabel = stringResource(id = R.string.home_start_game),
+                    primaryActionLabel = if (uiState.isPaused) null else stringResource(id = R.string.home_start_game),
                     historyActionLabel = stringResource(id = R.string.home_history),
                     settingsActionLabel = stringResource(id = R.string.home_settings),
                     resumeActionLabel = if (uiState.isPaused) stringResource(id = R.string.home_resume) else null,
                     reportActionLabel = if (uiState.isPaused && pausedQuestion != null) {
                         stringResource(id = R.string.home_report_question)
                     } else null,
+                    quitActionLabel = if (uiState.isPaused) stringResource(id = R.string.home_quit_game) else null,
+                    pausedGameTitle = pausedSummary,
+                    pausedGameDetail = pausedScores,
                     flagMessage = flaggedQuestionFeedback
                 ),
-                onStartGame = {
-                    if (uiState.isPaused) showDiscardConfirmation = true else openPlayerSetup()
-                },
+                onStartGame = { openPlayerSetup() },
                 onOpenHistory = {
                     navController.navigate(AppRoutes.HISTORY) {
                         launchSingleTop = true
@@ -392,7 +423,8 @@ private fun MillionaireTvRoot() {
                             questionAlreadyFlaggedMessage
                         }
                     }
-                }
+                },
+                onQuitGame = { showDiscardConfirmation = true }
             )
         }
 
@@ -507,6 +539,7 @@ private fun MillionaireTvRoot() {
                 onKnownPlayerToggled = { name -> toggleKnownPlayer(name) },
                 onAddPlayer = { addBlankPlayer() },
                 onRemovePlayer = { index -> removePlayerAt(index) },
+                onShuffleOrder = { playerNames = shuffledPlayerOrder(playerNames) },
                 onThemeChanged = { selectedThemeId = it },
                 onRoundCountChanged = { roundCount = it },
                 onTimerEnabledChanged = { timerEnabled = it },
@@ -795,7 +828,7 @@ private fun MillionaireTvRoot() {
                     ?: gameResult.rankedPlayers.map { it.name }
                 val rematchRounds = uiState.session?.maxRounds ?: 5
                 val rematchTimerEnabled = uiState.timerEnabled
-                val rematchThemeId = settingsState.lastThemeId.takeIf { id ->
+                val rematchThemeId = uiState.themeId?.takeIf { id ->
                     gameViewModel.questionThemes.any { it.id == id }
                 } ?: gameViewModel.defaultQuestionThemeId
 
@@ -809,6 +842,9 @@ private fun MillionaireTvRoot() {
                     ),
                     restartLabel = stringResource(id = R.string.results_restart),
                     rematchLabel = stringResource(id = R.string.results_rematch),
+                    reviewLabel = if (uiState.stats.questionOutcomes.isNotEmpty()) {
+                        stringResource(id = R.string.results_review)
+                    } else null,
                     stats = statLines,
                     players = gameResult.rankedPlayers.map { player ->
                         ResultsPlayerUiState(
@@ -843,9 +879,60 @@ private fun MillionaireTvRoot() {
                             }
                         }
                     },
-                    onRestart = { navigateHomeFromResults() }
+                    onRestart = { navigateHomeFromResults() },
+                    onReview = {
+                        navController.navigate(AppRoutes.RESULTS_REVIEW) {
+                            launchSingleTop = true
+                        }
+                    }
                 )
             }
+        }
+
+        composable(AppRoutes.RESULTS_REVIEW) {
+            BackHandler(onBack = { navController.popBackStack() })
+            val outcomes = uiState.stats.questionOutcomes
+            val rankedPlayers = uiState.result?.rankedPlayers ?: uiState.session?.players.orEmpty()
+            val reviewPlayers = rankedPlayers.mapNotNull { player ->
+                val missed = outcomes.filter { it.playerId == player.id && !it.isCorrect }
+                if (missed.isEmpty()) {
+                    null
+                } else {
+                    ResultsReviewPlayerUiState(
+                        headerLabel = stringResource(
+                            id = R.string.results_review_player,
+                            player.name,
+                            missed.size
+                        ),
+                        items = missed.map { outcome ->
+                            ResultsReviewItemUiState(
+                                questionLabel = outcome.questionText,
+                                answerLabel = if (outcome.isTimeout || outcome.selectedAnswerText == null) {
+                                    stringResource(id = R.string.results_review_timeout)
+                                } else {
+                                    stringResource(
+                                        id = R.string.results_review_your_answer,
+                                        outcome.selectedAnswerText
+                                    )
+                                },
+                                correctAnswerLabel = stringResource(
+                                    id = R.string.results_review_correct_answer,
+                                    outcome.correctAnswerText
+                                )
+                            )
+                        }
+                    )
+                }
+            }
+            ResultsReviewScreen(
+                state = ResultsReviewUiState(
+                    title = stringResource(id = R.string.results_review_title),
+                    backLabel = stringResource(id = R.string.results_review_back),
+                    emptyLabel = stringResource(id = R.string.results_review_empty),
+                    players = reviewPlayers
+                ),
+                onBack = { navController.popBackStack() }
+            )
         }
     }
 }

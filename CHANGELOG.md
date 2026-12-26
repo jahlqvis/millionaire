@@ -1,5 +1,12 @@
 # Changelog
 
+## 0.12.0 — Gameplay & content polish
+- Player setup can shuffle the turn order before starting; the shuffled order is remembered.
+- Paused games now show a summary card on Home (theme, round, scores), and an explicit **Avsluta spel** action with confirmation replaces starting a new game directly from the paused state.
+- Results now include a **Granska frågor** review screen listing each player's missed or timed-out questions with correct answers; outcomes (including tie-breakers) are persisted with the saved-game snapshot.
+- Saved-game snapshots now retain the active question theme and restore it (and its question stream) correctly after process death.
+- Version 0.12.0 (versionCode 12).
+
 ## 0.11.0 — Engineering & release quality
 - GitHub Actions CI: question audit, unit tests, lint, Kover coverage reports, debug APK, instrumented-test compile, unsigned R8 release validation, debug APK and coverage artifacts.
 - Android Lint clean; added TV `uses-feature` declarations and fixed string/resource warnings.

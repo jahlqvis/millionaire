@@ -21,13 +21,29 @@ data class FastestAnswerStat(
     val elapsedMs: Long
 )
 
+data class QuestionOutcome(
+    val playerId: String,
+    val playerName: String,
+    val questionId: String,
+    val questionText: String,
+    val category: String,
+    val selectedOptionId: String? = null,
+    val selectedAnswerText: String? = null,
+    val correctOptionId: String,
+    val correctAnswerText: String,
+    val isCorrect: Boolean,
+    val isTimeout: Boolean
+)
+
 data class GameStats(
     val longestStreak: PlayerStreakStat? = null,
-    val fastestAnswer: FastestAnswerStat? = null
+    val fastestAnswer: FastestAnswerStat? = null,
+    val questionOutcomes: List<QuestionOutcome> = emptyList()
 )
 
 data class GameUiState(
     val session: GameSession? = null,
+    val themeId: String? = null,
     val currentQuestion: Question? = null,
     val remainingOptionIds: Set<String>? = null,
     val selectedOptionId: String? = null,

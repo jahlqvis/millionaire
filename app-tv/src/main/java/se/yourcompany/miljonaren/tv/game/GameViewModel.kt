@@ -66,6 +66,7 @@ class GameViewModel(
     private var fastestAnswerMs: Long? = null
     private var fastestAnswerPlayerName: String? = null
     private var questionShownAtMs = 0L
+    private val questionOutcomes = mutableListOf<QuestionOutcome>()
 
     init {
         restoreSavedGame()
@@ -77,21 +78,29 @@ class GameViewModel(
             clearSavedGame()
             return
         }
+        val savedStats = saved.stats ?: SavedGameStats()
         currentStreaks.clear()
-        currentStreaks.putAll(saved.stats.currentStreaks)
+        currentStreaks.putAll(savedStats.currentStreaks)
         bestStreaks.clear()
-        bestStreaks.putAll(saved.stats.bestStreaks)
-        fastestAnswerMs = saved.stats.fastestAnswerMs
-        fastestAnswerPlayerName = saved.stats.fastestAnswerPlayerName
+        bestStreaks.putAll(savedStats.bestStreaks)
+        fastestAnswerMs = savedStats.fastestAnswerMs
+        fastestAnswerPlayerName = savedStats.fastestAnswerPlayerName
         revealRemainingMs = if (saved.answerLocked) {
-            saved.stats.revealRemainingMs.coerceIn(0L, answerRevealDelayMs)
+            savedStats.revealRemainingMs.coerceIn(0L, answerRevealDelayMs)
         } else {
             0L
         }
+        questionOutcomes.clear()
+        questionOutcomes.addAll(savedStats.questionOutcomes.orEmpty())
+        val restoredThemeId = saved.themeId?.takeIf { id ->
+            questionThemes.any { it.id == id }
+        } ?: defaultQuestionThemeId
+        runCatching { getNextQuestionUseCase.selectQuestionTheme(restoredThemeId) }
         // The elapsed-time clock starts fresh when the player resumes after a process restart.
         questionShownAtMs = clockMs()
         _uiState.value = GameUiState(
             session = saved.session,
+            themeId = restoredThemeId,
             currentQuestion = saved.currentQuestion,
             remainingOptionIds = saved.remainingOptionIds,
             selectedOptionId = saved.selectedOptionId,
@@ -141,6 +150,7 @@ class GameViewModel(
                 SavedGame(
                     session = session,
                     currentQuestion = question,
+                    themeId = state.themeId,
                     remainingOptionIds = state.remainingOptionIds,
                     selectedOptionId = state.selectedOptionId,
                     answerFeedback = state.answerFeedback?.name,
@@ -153,7 +163,8 @@ class GameViewModel(
                         bestStreaks = bestStreaks.toMap(),
                         fastestAnswerMs = fastestAnswerMs,
                         fastestAnswerPlayerName = fastestAnswerPlayerName,
-                        revealRemainingMs = revealRemainingMs
+                        revealRemainingMs = revealRemainingMs,
+                        questionOutcomes = questionOutcomes.toList()
                     )
                 )
             )
@@ -186,6 +197,7 @@ class GameViewModel(
         fastestAnswerMs = null
         fastestAnswerPlayerName = null
         revealRemainingMs = 0L
+        questionOutcomes.clear()
         questionShownAtMs = clockMs()
         getNextQuestionUseCase.startGame()
         val next = getNextQuestionUseCase(startedSession)
@@ -194,6 +206,7 @@ class GameViewModel(
             val gameResult = finishGameUseCase(next.updatedSession)
             _uiState.value = GameUiState(
                 session = next.updatedSession,
+                themeId = themeId,
                 result = gameResult,
                 stats = buildGameStats(next.updatedSession)
             )
@@ -205,6 +218,7 @@ class GameViewModel(
 
         _uiState.value = GameUiState(
             session = next.updatedSession,
+            themeId = themeId,
             currentQuestion = next.question,
             timerEnabled = timerEnabled,
             remainingTimerMs = if (timerEnabled) questionTimeLimitMs else null
@@ -296,6 +310,22 @@ class GameViewModel(
         } else {
             currentStreaks[activePlayer.id] = 0
         }
+
+        val selectedAnswerText = activeQuestion.options.firstOrNull { it.id == selectedOptionId }?.textSv
+        val correctAnswerText = activeQuestion.options.first { it.id == activeQuestion.correctOptionId }.textSv
+        questionOutcomes += QuestionOutcome(
+            playerId = activePlayer.id,
+            playerName = activePlayer.name,
+            questionId = activeQuestion.id,
+            questionText = activeQuestion.textSv,
+            category = activeQuestion.category,
+            selectedOptionId = selectedOptionId,
+            selectedAnswerText = selectedAnswerText,
+            correctOptionId = activeQuestion.correctOptionId,
+            correctAnswerText = correctAnswerText,
+            isCorrect = evaluated.isCorrect,
+            isTimeout = selectedOptionId == null
+        )
 
         _uiState.update {
             it.copy(
@@ -397,7 +427,8 @@ class GameViewModel(
 
     private suspend fun completeReveal() {
         if (_uiState.value.isPaused || !_uiState.value.answerLocked) return
-        val session = _uiState.value.session ?: return
+        val currentState = _uiState.value
+        val session = currentState.session ?: return
         val progressed = advanceTurnUseCase(session)
 
         if (progressed.status == GameStatus.FINISHED) {
@@ -405,6 +436,7 @@ class GameViewModel(
             getNextQuestionUseCase.recordCompletedGame()
             _uiState.value = GameUiState(
                 session = progressed,
+                themeId = currentState.themeId,
                 remainingOptionIds = null,
                 result = gameResult,
                 stats = buildGameStats(progressed)
@@ -421,6 +453,7 @@ class GameViewModel(
             getNextQuestionUseCase.recordCompletedGame()
             _uiState.value = GameUiState(
                 session = next.updatedSession,
+                themeId = currentState.themeId,
                 remainingOptionIds = null,
                 result = gameResult,
                 stats = buildGameStats(next.updatedSession)
@@ -434,9 +467,10 @@ class GameViewModel(
         revealRemainingMs = 0L
         _uiState.value = GameUiState(
             session = next.updatedSession,
+            themeId = currentState.themeId,
             currentQuestion = next.question,
-            timerEnabled = _uiState.value.timerEnabled,
-            remainingTimerMs = if (_uiState.value.timerEnabled) questionTimeLimitMs else null
+            timerEnabled = currentState.timerEnabled,
+            remainingTimerMs = if (currentState.timerEnabled) questionTimeLimitMs else null
         )
         persistSnapshot()
         beginTurnIntro()
@@ -468,7 +502,11 @@ class GameViewModel(
         val fastest = fastestAnswerMs?.let { elapsed ->
             FastestAnswerStat(fastestAnswerPlayerName ?: "", elapsed)
         }
-        return GameStats(longestStreak = longestStreak, fastestAnswer = fastest)
+        return GameStats(
+            longestStreak = longestStreak,
+            fastestAnswer = fastest,
+            questionOutcomes = questionOutcomes.toList()
+        )
     }
 
     fun restartGame() {
@@ -480,6 +518,7 @@ class GameViewModel(
         fastestAnswerMs = null
         fastestAnswerPlayerName = null
         revealRemainingMs = 0L
+        questionOutcomes.clear()
         clearSavedGame()
         _uiState.value = GameUiState()
     }

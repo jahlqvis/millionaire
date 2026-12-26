@@ -46,6 +46,7 @@ data class ResultsUiState(
     val winnerLabel: String,
     val restartLabel: String,
     val rematchLabel: String,
+    val reviewLabel: String? = null,
     val stats: List<String> = emptyList(),
     val players: List<ResultsPlayerUiState>
 )
@@ -54,7 +55,8 @@ data class ResultsUiState(
 fun ResultsScreen(
     state: ResultsUiState,
     onRematch: () -> Unit,
-    onRestart: () -> Unit
+    onRestart: () -> Unit,
+    onReview: () -> Unit = {}
 ) {
     var bannerShown by remember { mutableStateOf(false) }
     LaunchedEffect(Unit) { bannerShown = true }
@@ -65,7 +67,7 @@ fun ResultsScreen(
             modifier = Modifier
                 .fillMaxWidth()
                 .widthIn(max = 900.dp),
-            verticalArrangement = Arrangement.spacedBy(8.dp)
+            verticalArrangement = Arrangement.spacedBy(6.dp)
         ) {
             Text(
                 text = state.title,
@@ -123,7 +125,7 @@ fun ResultsScreen(
                         color = if (player.isWinner) TvTheme.Accent else TvTheme.TextPrimary,
                         fontSize = 20.sp,
                         fontWeight = if (player.isWinner) FontWeight.Bold else FontWeight.Normal,
-                        modifier = Modifier.padding(horizontal = 16.dp, vertical = 6.dp)
+                        modifier = Modifier.padding(horizontal = 16.dp, vertical = 4.dp)
                     )
                 }
             }
@@ -147,6 +149,15 @@ fun ResultsScreen(
                         }
                     }
                 }
+            }
+
+            state.reviewLabel?.let { label ->
+                TvSecondaryButton(
+                    label = label,
+                    onClick = onReview,
+                    modifier = Modifier.fillMaxWidth(),
+                    height = 52.dp
+                )
             }
 
             Row(

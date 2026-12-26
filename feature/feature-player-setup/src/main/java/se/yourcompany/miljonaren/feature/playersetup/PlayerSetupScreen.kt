@@ -59,7 +59,8 @@ data class PlayerSetupUiState(
     val knownPlayersLabel: String = "",
     val knownPlayers: List<KnownPlayerUiState> = emptyList(),
     val addPlayerLabel: String = "",
-    val removePlayerLabel: String = ""
+    val removePlayerLabel: String = "",
+    val shuffleOrderLabel: String = ""
 )
 
 @Composable
@@ -69,6 +70,7 @@ fun PlayerSetupScreen(
     onKnownPlayerToggled: (String) -> Unit,
     onAddPlayer: () -> Unit,
     onRemovePlayer: (Int) -> Unit,
+    onShuffleOrder: () -> Unit = {},
     onThemeChanged: (String) -> Unit,
     onRoundCountChanged: (Int) -> Unit,
     onTimerEnabledChanged: (Boolean) -> Unit,
@@ -164,6 +166,15 @@ fun PlayerSetupScreen(
                 modifier = Modifier.fillMaxWidth()
                     .focusOnAppear(enabled = state.knownPlayers.isEmpty())
             )
+
+            if (state.shuffleOrderLabel.isNotEmpty()) {
+                TvSecondaryButton(
+                    label = state.shuffleOrderLabel,
+                    onClick = onShuffleOrder,
+                    enabled = state.playerCount > 1,
+                    modifier = Modifier.fillMaxWidth()
+                )
+            }
 
             Text(text = state.themeLabel, color = TvTheme.TextPrimary, fontSize = 22.sp)
             state.themes.forEach { theme ->
